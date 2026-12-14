@@ -80,22 +80,32 @@ export const GhostRegionOverlay = ({lifecycle, service, manager, range, scrollCo
     }
     const update = (): void => {
         const selectedGhosts = regionSelection.selected().filter(region => registry.isGhost(region.uuid))
-        const primary = selectedGhosts.at(0)
-        if (!isDefined(primary)) {
+        if (selectedGhosts.length === 0) {
             setHidden(true)
             return
         }
-        const optTrack = primary.trackBoxAdapter.flatMap(track => manager.getByIndex(track.listIndex))
-        if (optTrack.isEmpty()) {
+        const overlayRect = container.getBoundingClientRect()
+        const visibleCandidate = selectedGhosts
+            .map(region => ({
+                region,
+                optTrack: region.trackBoxAdapter.flatMap(track => manager.getByIndex(track.listIndex))
+            }))
+            .find(({region, optTrack}) => {
+                if (optTrack.isEmpty()) {return false}
+                if (!range.unitOverlaps(region.position, region.complete)) {return false}
+                const trackRect = optTrack.unwrap().element.getBoundingClientRect()
+                return trackRect.bottom > overlayRect.top && trackRect.top < overlayRect.bottom
+            })
+        if (!isDefined(visibleCandidate)) {
             setHidden(true)
             return
         }
+        const {region: primary, optTrack} = visibleCandidate
         const count = selectedGhosts.length
         acceptLabel.textContent = count > 1 ? `Accept (${count})` : "Accept"
         rejectLabel.textContent = count > 1 ? `Reject (${count})` : "Reject"
         auditionButton.classList.toggle("hidden", count !== 1)
         setHidden(false)
-        const overlayRect = container.getBoundingClientRect()
         const trackTop = optTrack.unwrap().element.getBoundingClientRect().top - overlayRect.top
         const barWidth = Math.max(bar.offsetWidth, 160)
         const barHeight = Math.max(bar.offsetHeight, 24)
