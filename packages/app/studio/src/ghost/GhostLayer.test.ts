@@ -1,8 +1,8 @@
 import {afterEach, describe, expect, it} from "vitest"
-import {Arrays, isDefined, Option, Terminable, UUID} from "@opendaw/lib-std"
+import {Arrays, isDefined, MutableObservableOption, Option, Terminable, UUID} from "@opendaw/lib-std"
 import {PPQN} from "@opendaw/lib-dsp"
 import {UpdateTask} from "@opendaw/lib-box"
-import {BoxIO, NoteRegionBox, TrackBox} from "@opendaw/studio-boxes"
+import {BoxIO, TrackBox} from "@opendaw/studio-boxes"
 import {AudioUnitBoxAdapter, ProjectSkeleton, TrackType} from "@opendaw/studio-adapters"
 import type {Project, ProjectEnv} from "@opendaw/studio-core"
 import {GhostRegistry} from "@/ghost/GhostRegistry"
@@ -87,17 +87,17 @@ describe("GhostRegistry", () => {
 })
 
 describe("GhostActions", () => {
-    let activeProject: Project | undefined
+    const activeProject = new MutableObservableOption<Project>()
 
     afterEach(() => {
-        activeProject?.terminate()
-        activeProject = undefined
+        activeProject.ifSome(project => project.terminate())
+        activeProject.clear()
     })
 
     it("proposes demo chords directly on an empty track and accepts them cleanly", async () => {
         const {GhostActions} = await import("@/ghost/GhostActions")
         const {project, trackBox} = await buildProjectWithNoteTrack()
-        activeProject = project
+        activeProject.wrap(project)
         const registry = new GhostRegistry()
         const proposed = GhostActions.proposeDemoChords(project, registry, 0)
         expect(proposed.nonEmpty()).toBe(true)
@@ -106,7 +106,6 @@ describe("GhostActions", () => {
         expect(region.regions.targetVertex.unwrap().box).toBe(trackBox)
         expect(project.timelineBox.loopArea.enabled.getValue()).toBe(true)
         expect(project.timelineBox.loopArea.to.getValue()).toBe(PPQN.Bar * 4)
-
         const accepted = GhostActions.accept(project, registry, [region.address.uuid])
         expect(accepted).toBe(1)
         expect(registry.isGhost(region.address.uuid)).toBe(false)
@@ -117,29 +116,24 @@ describe("GhostActions", () => {
     it("uses a parallel ghost track lane on overlap, supports A/B audition, and restores on reject", async () => {
         const {GhostActions} = await import("@/ghost/GhostActions")
         const {project, primaryAudioUnitBox, trackBox} = await buildProjectWithNoteTrack()
-        activeProject = project
+        activeProject.wrap(project)
         const registry = new GhostRegistry()
-        let existingRegion!: NoteRegionBox
-        project.editing.modify(() => {
-            existingRegion = project.api.createNoteRegion({
-                trackBox,
-                position: 0,
-                duration: PPQN.Bar * 4,
-                name: "Original"
-            })
-        })
+        const existingRegion = project.editing.modify(() => project.api.createNoteRegion({
+            trackBox,
+            position: 0,
+            duration: PPQN.Bar * 4,
+            name: "Original"
+        })).unwrap("existingRegion")
         const proposed = GhostActions.proposeDemoChords(project, registry, 0)
         const ghostRegion = proposed.unwrap()
         const unitAdapter = project.boxAdapters.adapterFor(primaryAudioUnitBox, AudioUnitBoxAdapter)
         expect(unitAdapter.tracks.values()).toHaveLength(2)
         expect(existingRegion.mute.getValue()).toBe(true)
         expect(ghostRegion.mute.getValue()).toBe(false)
-
         // Toggle A/B audition: mutes ghost and unmutes original.
         expect(GhostActions.toggleAudition(project, registry, ghostRegion.address.uuid)).toBe(true)
         expect(ghostRegion.mute.getValue()).toBe(true)
         expect(existingRegion.mute.getValue()).toBe(false)
-
         // Reject removes the ghost region, removes the empty temporary lane, and restores original unmuted.
         expect(GhostActions.reject(project, registry, [ghostRegion.address.uuid])).toBe(1)
         expect(registry.isEmpty()).toBe(true)
@@ -151,7 +145,7 @@ describe("GhostActions", () => {
     it("moves an accepted parallel ghost region onto the primary track and cleans up the temporary lane", async () => {
         const {GhostActions} = await import("@/ghost/GhostActions")
         const {project, primaryAudioUnitBox, trackBox} = await buildProjectWithNoteTrack()
-        activeProject = project
+        activeProject.wrap(project)
         const registry = new GhostRegistry()
         project.editing.modify(() => {
             project.api.createNoteRegion({
@@ -164,7 +158,6 @@ describe("GhostActions", () => {
         const ghostRegion = GhostActions.proposeDemoChords(project, registry, 0).unwrap()
         const unitAdapter = project.boxAdapters.adapterFor(primaryAudioUnitBox, AudioUnitBoxAdapter)
         expect(unitAdapter.tracks.values()).toHaveLength(2)
-
         expect(GhostActions.accept(project, registry, [ghostRegion.address.uuid])).toBe(1)
         expect(registry.isEmpty()).toBe(true)
         expect(ghostRegion.regions.targetVertex.unwrap().box).toBe(trackBox)
