@@ -4,8 +4,6 @@ import {AudioUnitBox, NoteClipBox, NoteRegionBox, TrackBox} from "@opendaw/studi
 import {
     AudioUnitBoxAdapter,
     InstrumentFactories,
-    NoteRegionBoxAdapter,
-    RegionAdapters,
     RegionOverlap,
     TrackBoxAdapter,
     TrackType
@@ -271,6 +269,8 @@ export namespace GhostActions {
             project.timelineBox.loopArea.from.setValue(rawStart)
             project.timelineBox.loopArea.to.setValue(rawStart + duration)
             project.timelineBox.loopArea.enabled.setValue(true)
+            project.selection.deselectAll()
+            project.selection.select(region)
             created.region = Option.wrap(region)
             created.entry = Option.wrap({
                 uuid: region.address.uuid,
@@ -282,13 +282,6 @@ export namespace GhostActions {
             })
         })
         created.entry.ifSome(entry => registry.register(entry))
-        created.region.ifSome(region => {
-            const adapter = RegionAdapters.for(project.boxAdapters, region)
-            if (isInstanceOf(adapter, NoteRegionBoxAdapter)) {
-                project.regionSelection.deselectAll()
-                project.regionSelection.select(adapter)
-            }
-        })
         return created.region
     }
 }
