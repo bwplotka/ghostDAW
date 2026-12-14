@@ -9,6 +9,8 @@ import {TracksManager} from "@/ui/timeline/tracks/audio-unit/TracksManager"
 import {Button} from "@/ui/components/Button"
 import {RegionsShortcuts} from "@/ui/shortcuts/RegionsShortcuts"
 import {ShortcutTooltip} from "@/ui/shortcuts/ShortcutTooltip"
+import {Layers} from "@/ui/surface/Layers"
+import {Surface} from "@/ui/surface/Surface"
 import {GhostSelectionActions} from "@/ghost/GhostSelectionActions"
 
 const className = Html.adoptStyleSheet(css, "GhostRegionOverlay")
@@ -70,7 +72,11 @@ export const GhostRegionOverlay = ({lifecycle, service, manager, range, scrollCo
     )
     const container: HTMLElement = <div className={className}>{bar}</div>
     const setHidden = (hidden: boolean): void => {
-        if (container.classList.contains("hidden") !== hidden) {container.classList.toggle("hidden", hidden)}
+        if (container.classList.contains("hidden") === hidden) {return}
+        container.classList.toggle("hidden", hidden)
+        if (hidden && container.isConnected && Surface.isAvailable()) {
+            Layers.get(container).textTooltip.forceHide()
+        }
     }
     const update = (): void => {
         const selectedGhosts = regionSelection.selected().filter(region => registry.isGhost(region.uuid))
