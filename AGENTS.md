@@ -1,3 +1,5 @@
+> **ghostDAW fork:** Also follow [FORK_AGENTS.md](FORK_AGENTS.md) and keep [FORK_DESIGN.md](FORK_DESIGN.md) up to date.
+
 # openDAW Agent Instructions
 
 Pull requests are reviewed against these rules. Check every new or touched file before opening one.
