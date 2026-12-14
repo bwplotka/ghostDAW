@@ -217,6 +217,9 @@ export namespace GhostAgentTools {
             if (rawTrackUuid.nonEmpty() && trackUuid.isEmpty()) {
                 return Option.wrap(fail(`Invalid trackUuid: ${rawTrackUuid.unwrap()}`))
             }
+            if (trackUuid.nonEmpty() && GhostActions.resolveExplicitNoteTrack(project, registry, trackUuid.unwrap()).isEmpty()) {
+                return Option.wrap(fail(`trackUuid does not reference a note TrackBox: ${rawTrackUuid.unwrap()}`))
+            }
             const proposed = GhostActions.proposeNotes(project, registry, {
                 trackUuid: trackUuid.unwrapOrUndefined(),
                 position: Math.round(startBar * PPQN.Bar),

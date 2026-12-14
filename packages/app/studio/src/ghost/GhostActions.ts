@@ -276,28 +276,26 @@ export namespace GhostActions {
     export const rejectAll = (project: Project, registry: GhostRegistry): int =>
         reject(project, registry, registry.entries().map(entry => entry.uuid))
 
-    const resolveExplicitOrTargetNoteTrack = (project: Project,
-                                              registry: GhostRegistry,
-                                              trackUuid?: UUID.Bytes): TrackBox => {
-        if (isDefined(trackUuid)) {
-            const optBox = project.boxGraph.findBox(trackUuid)
-            if (optBox.nonEmpty()) {
-                const box = optBox.unwrap()
-                if (isInstanceOf(box, TrackBox) && box.type.getValue() === TrackType.Notes) {
-                    if (!isTemporaryTrack(registry, box)) {return box}
-                    const trackAdapter = project.boxAdapters.adapterFor(box, TrackBoxAdapter)
-                    const unitAdapter = project.boxAdapters.adapterFor(trackAdapter.audioUnit, AudioUnitBoxAdapter)
-                    const fallback = firstNonTemporaryNoteTrack(unitAdapter, registry)
-                    if (fallback.nonEmpty()) {return fallback.unwrap()}
-                }
-            }
-        }
-        return resolveTargetNoteTrack(project, registry)
+    export const resolveExplicitNoteTrack = (project: Project,
+                                             registry: GhostRegistry,
+                                             trackUuid: UUID.Bytes): Option<TrackBox> => {
+        const optBox = project.boxGraph.findBox(trackUuid)
+        if (optBox.isEmpty()) {return Option.None}
+        const box = optBox.unwrap()
+        if (!isInstanceOf(box, TrackBox) || box.type.getValue() !== TrackType.Notes) {return Option.None}
+        if (!isTemporaryTrack(registry, box)) {return Option.wrap(box)}
+        const trackAdapter = project.boxAdapters.adapterFor(box, TrackBoxAdapter)
+        const unitAdapter = project.boxAdapters.adapterFor(trackAdapter.audioUnit, AudioUnitBoxAdapter)
+        return firstNonTemporaryNoteTrack(unitAdapter, registry)
     }
 
     export const proposeNotes = (project: Project,
                                  registry: GhostRegistry,
                                  params: ProposeNotesParams): Option<NoteRegionBox> => {
+        const explicitTrack = isDefined(params.trackUuid)
+            ? resolveExplicitNoteTrack(project, registry, params.trackUuid)
+            : Option.None
+        if (isDefined(params.trackUuid) && explicitTrack.isEmpty()) {return Option.None}
         const rawStart = Math.max(0, Math.round(params.position))
         const duration = Math.max(PPQN.SemiQuaver, Math.round(params.duration))
         const created: { region: Option<NoteRegionBox>, entry: Option<GhostEntry> } = {
@@ -305,7 +303,7 @@ export namespace GhostActions {
             entry: Option.None
         }
         project.editing.modify(() => {
-            const primaryTrack = resolveExplicitOrTargetNoteTrack(project, registry, params.trackUuid)
+            const primaryTrack = explicitTrack.unwrapOrElse(() => resolveTargetNoteTrack(project, registry))
             const hasSpace = RegionOverlap.hasSpace(project.boxAdapters, primaryTrack, rawStart, rawStart + duration)
             const target: {
                 trackBox: TrackBox,
