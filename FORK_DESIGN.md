@@ -9,6 +9,7 @@ Update this document in every commit that introduces, changes, or upstreams a fo
 | Area | Implementation status | Upstream status | Reason not upstreamed | Upstream hook points |
 |------|-----------------------|-----------------|-----------------------|----------------------|
 | Fork agent rules and design docs | `implemented` | `not-planned-upstream` | Fork-specific governance and sync tracking | `AGENTS.md`, `CLAUDE.md` |
+| Fork README | `implemented` | `not-planned-upstream` | Describes `ghostDAW` plan and links to upstream `openDAW` README | `README.md` |
 | Ghost suggestion layer for MIDI regions and clips | `planned` | `not-planned-upstream` | Upstream policy explicitly rejects AI-proposed musical compositions | `RegionRenderer.ts`, `RegionContextMenu.ts`, `Clip.tsx`, `StudioScriptHost.ts`, `AgentConnection.ts` |
 
 ## Upstream PR tracker
@@ -30,6 +31,13 @@ Track fixes and improvements opened as Draft PRs against `andremichelle/openDAW`
 - **Why not upstream:** Defines `ghostDAW` fork workflow, upstream-first policy, and living specification for fork-only capabilities.
 - **Files added:** `FORK_AGENTS.md`, `FORK_DESIGN.md`
 - **Upstream hook points:** One-line pointer at the top of `AGENTS.md` and `@FORK_AGENTS.md` include in `CLAUDE.md`.
+
+### 2. Fork README
+
+- **Implementation status:** `implemented`
+- **Upstream status:** `not-planned-upstream`
+- **Why not upstream:** Presents the `ghostDAW` roadmap, quickstart, and fork docs while linking directly to the upstream `openDAW` README for main DAW documentation.
+- **Upstream hook points:** Replaces root `README.md` (keep local on upstream syncs via `git checkout --ours README.md` if upstream edits it).
 
 ---
 

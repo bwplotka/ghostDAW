@@ -21,7 +21,7 @@ Upstream `openDAW` moves fast. Structure every fork-only change so syncing `upst
 3. **Avoid modifying `packages/studio/forge-boxes` schemas.** Schema changes regenerate `packages/studio/boxes/src/**` and `crates/studio-boxes/src/registry.rs`, create heavy merge conflicts, and risk breaking `.dawproject` compatibility. Prefer sidecar state keyed by box UUID (using `UUID.newSet` or `UUID.newMap`) unless a schema change is strictly required and documented in [FORK_DESIGN.md](FORK_DESIGN.md).
 4. **Avoid modifying `crates/` unless required.** Keeping the Rust WebAssembly audio core identical to upstream preserves engine parity and avoids rebuild churn during syncs.
 5. **Prefix fork commits clearly.** Use `ghost:` for fork-only features and `fork:` for fork plumbing or docs so `git log upstream/main..HEAD` makes every local deviation obvious.
-6. **Keep `AGENTS.md` and `README.md` diffs tiny.** Put fork rules in this file and fork specs in [FORK_DESIGN.md](FORK_DESIGN.md) instead of rewriting upstream docs.
+6. **Keep `AGENTS.md` diffs tiny and treat `README.md` as fork-owned.** Put fork rules in this file and fork specs in [FORK_DESIGN.md](FORK_DESIGN.md). `README.md` holds the `ghostDAW` overview and links to upstream `README.md`.
 
 ## 3. Keep `FORK_DESIGN.md` up to date
 
