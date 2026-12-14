@@ -56,6 +56,7 @@ export class GhostService {
             kind,
             source: "agent",
             replaces: Option.None,
+            targetTrack: Option.None,
             temporaryTrack: Option.None
         }))
     }

@@ -9,6 +9,7 @@ export type GhostEntry = {
     readonly kind: GhostKind
     readonly source: string
     readonly replaces: Option<UUID.Bytes>
+    readonly targetTrack: Option<UUID.Bytes>
     readonly temporaryTrack: Option<UUID.Bytes>
 }
 

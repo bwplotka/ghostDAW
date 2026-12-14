@@ -72,18 +72,15 @@ export namespace GhostActions {
         const entries: Array<GhostEntry> = []
         uuids.forEach(uuid => registry.opt(uuid).ifSome(entry => entries.push(entry)))
         if (entries.length === 0) {return 0}
-        project.editing.modify(() => {
-            entries.forEach(entry => {
+        const checkpoint = project.editing.checkpoint()
+        entries.forEach(entry => {
+            project.editing.modify(() => {
                 project.boxGraph.findBox(entry.uuid).ifSome(box => {
                     if (isInstanceOf(box, NoteRegionBox)) {
                         box.mute.setValue(false)
-                        if (entry.replaces.nonEmpty() && entry.temporaryTrack.nonEmpty()) {
-                            entry.replaces.ifSome(replacedUuid => {
-                                project.boxGraph.findBox(replacedUuid).ifSome(replacedBox => {
-                                    if (!isInstanceOf(replacedBox, NoteRegionBox)) {return}
-                                    const targetTrackVertex = replacedBox.regions.targetVertex
-                                    if (targetTrackVertex.isEmpty()) {return}
-                                    const targetTrackBox = targetTrackVertex.unwrap().box
+                        if (entry.targetTrack.nonEmpty() && entry.temporaryTrack.nonEmpty()) {
+                            entry.targetTrack.ifSome(targetTrackUuid => {
+                                project.boxGraph.findBox(targetTrackUuid).ifSome(targetTrackBox => {
                                     if (!isInstanceOf(targetTrackBox, TrackBox)) {return}
                                     const targetTrackAdapter = project.boxAdapters.adapterFor(targetTrackBox, TrackBoxAdapter)
                                     const position = box.position.getValue()
@@ -101,6 +98,7 @@ export namespace GhostActions {
                 })
             })
         })
+        checkpoint.commit()
         entries.forEach(entry => registry.remove(entry.uuid))
         return entries.length
     }
@@ -176,10 +174,16 @@ export namespace GhostActions {
             const target: {
                 trackBox: TrackBox,
                 replaces: Option<UUID.Bytes>,
+                targetTrack: Option<UUID.Bytes>,
                 temporaryTrack: Option<UUID.Bytes>
             } = (() => {
                 if (hasSpace) {
-                    return {trackBox: primaryTrack, replaces: Option.None, temporaryTrack: Option.None}
+                    return {
+                        trackBox: primaryTrack,
+                        replaces: Option.None,
+                        targetTrack: Option.None,
+                        temporaryTrack: Option.None
+                    }
                 }
                 const overlap = findFirstOverlappingRegion(primaryTrack, rawStart, rawStart + duration)
                 overlap.ifSome(existingRegion => existingRegion.mute.setValue(true))
@@ -188,6 +192,7 @@ export namespace GhostActions {
                 return {
                     trackBox: ghostTrack,
                     replaces: overlap.map(existingRegion => existingRegion.address.uuid),
+                    targetTrack: Option.wrap(primaryTrack.address.uuid),
                     temporaryTrack: Option.wrap(ghostTrack.address.uuid)
                 }
             })()
@@ -219,6 +224,7 @@ export namespace GhostActions {
                 kind: "region",
                 source: "demo",
                 replaces: target.replaces,
+                targetTrack: target.targetTrack,
                 temporaryTrack: target.temporaryTrack
             })
         })
