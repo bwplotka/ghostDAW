@@ -21,11 +21,11 @@ export const RegionsShortcutsFactory = ShortcutValidator.validate({
         description: "Loop selected regions"
     },
     "ghost-accept": {
-        shortcut: Shortcut.of(Key.Enter),
+        shortcut: Shortcut.of(Key.KeyY),
         description: "Accept selected ghost suggestions"
     },
     "ghost-reject": {
-        shortcut: Shortcut.of(Key.Escape),
+        shortcut: Shortcut.of(Key.KeyN),
         description: "Reject selected ghost suggestions"
     },
     "ghost-audition": {
