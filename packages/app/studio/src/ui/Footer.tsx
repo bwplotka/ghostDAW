@@ -13,6 +13,7 @@ import {FooterItem} from "@/ui/FooterItem"
 import {EngineAddresses} from "@opendaw/studio-adapters"
 import {LatencyWarning} from "@/ui/LatencyWarning"
 import {StorageUsage} from "@/storage/StorageUsage"
+import {GhostFooterItem} from "@/ghost/GhostFooterItem"
 
 const className = Html.adoptStyleSheet(css, "footer")
 
@@ -61,26 +62,7 @@ export const Footer = ({lifecycle, service}: Construct) => {
                     }),
                     Events.subscribe(component, "click", () => agentConnection.disconnect()))
             }}/>
-            <FooterItem title="Ghosts" minWidth="9ch" className="clickable" onInit={({component, value}) => {
-                component.title = "Pending ghost suggestions. Click to accept all, Shift+Click to reject all."
-                const {ghostService} = service
-                const update = () => {
-                    const count = ghostService.registry.count()
-                    value.textContent = `${count} pending`
-                    component.classList.toggle("hidden", count === 0)
-                }
-                lifecycle.ownAll(
-                    ghostService.registry.subscribe(update),
-                    Events.subscribe(component, "click", event => {
-                        if (!service.hasProfile) {return}
-                        if (event.shiftKey) {
-                            ghostService.rejectAll()
-                        } else {
-                            ghostService.acceptAll()
-                        }
-                    }))
-                update()
-            }}/>
+            <GhostFooterItem lifecycle={lifecycle} service={service}/>
             <FooterItem className="name" title="Project"
                         onInit={({component, value}) => {
                             const profileLifecycle = lifecycle.own(new Terminator())

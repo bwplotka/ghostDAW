@@ -58,7 +58,7 @@ Track fixes and improvements opened as Draft PRs against `andremichelle/openDAW`
 
 #### Isolated files and upstream hook points
 
-- **Isolated directory:** `packages/app/studio/src/ghost/` (`GhostRegistry.ts`, `GhostActions.ts`, `GhostRenderer.ts`, `GhostService.ts`, `GhostLayer.test.ts`).
+- **Isolated directory:** `packages/app/studio/src/ghost/` (`GhostRegistry.ts`, `GhostActions.ts`, `GhostRenderer.ts`, `GhostFooterItem.tsx`, `GhostService.ts`, `GhostLayer.test.ts`).
 - **Upstream hook points:**
   - `packages/app/studio/src/service/StudioService.ts` (owns and binds `GhostService`)
   - `packages/app/studio/src/service/StudioMenu.ts` (`Ghost Suggestions` submenu)
