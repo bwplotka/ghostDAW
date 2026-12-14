@@ -70,6 +70,7 @@ export const RegionsArea = ({lifecycle, service, manager, scrollModel, scrollCon
             () => AudioReversals.reverseSelection(service, regionSelection.selected())),
         shortcuts.register(RegionsShortcuts["snapping-finer"].shortcut, () => snapping.stepFiner(), {allowRepeat: true}),
         shortcuts.register(RegionsShortcuts["snapping-coarser"].shortcut, () => snapping.stepCoarser(), {allowRepeat: true}),
+        service.ghostService.installRegionShortcuts(shortcuts, project),
         installAutoScroll(element, (deltaX, deltaY) => {
             if (deltaY !== 0) {scrollModel.moveBy(deltaY)}
             if (deltaX !== 0) {range.moveUnitBy(deltaX * range.unitsPerPixel * Config.AutoScrollHorizontalSpeed)}
