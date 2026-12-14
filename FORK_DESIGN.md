@@ -11,7 +11,7 @@ Update this document in every commit that introduces, changes, or upstreams a fo
 | Fork agent rules and design docs | `implemented` | `not-planned-upstream` | Fork-specific governance and sync tracking | `AGENTS.md`, `CLAUDE.md` |
 | Fork README | `implemented` | `not-planned-upstream` | Describes `ghostDAW` plan and links to upstream `openDAW` README | `README.md` |
 | Ghost suggestion layer for MIDI regions and clips | `implemented` | `not-planned-upstream` | Upstream policy explicitly rejects AI-proposed musical compositions | `StudioService.ts`, `StudioMenu.ts`, `Footer.tsx`, `RegionLane.tsx`, `RegionRenderer.ts`, `RegionContextMenu.ts`, `ClipLane.tsx`, `ClipPlaceholder.tsx`, `Clip.tsx`, `Clip.sass`, `ClipContextMenu.ts`, `StudioScriptHost.ts`, `AgentConnection.ts`, `AgentTexts.ts` |
-| MCP ghost proposal tools and Chrome extension relay support | `implemented` | `not-planned-upstream` | Direct musical proposal tools (`propose_notes`, `list_ghosts`, `resolve_ghost`), universal MCP JSON copy, and dev HTTP/extension CORS | `AgentConnection.ts`, `AgentTexts.ts`, `AgentConnectDialog.tsx`, `packages/server/agent-relay/server.js`, `packages/server/agent-relay/relay.js`, `package.json` |
+| MCP ghost proposal tools and Chrome extension relay support | `implemented` | `not-planned-upstream` | Direct musical proposal tools (`propose_notes`, `list_ghosts`, `resolve_ghost`), universal MCP JSON copy, and dev HTTP/extension CORS | `AgentConnection.ts`, `AgentTexts.ts`, `AgentConnectDialog.tsx`, `packages/server/agent-relay/server.js`, `packages/server/agent-relay/relay.js`, `packages/server/agent-relay/test/relay.test.js`, `package.json` |
 
 ## Upstream PR tracker
 
@@ -81,8 +81,8 @@ Track fixes and improvements opened as Draft PRs against `andremichelle/openDAW`
   - `AgentConnectDialog` adds a `Copy MCP JSON` button outputting a standard `mcpServers.ghostdaw` HTTP config usable across MCP clients and Chrome sidebar extensions.
   - `agent-relay` allows `http://localhost:8080-8089` in dev mode (for SSH tunneling without `mkcert`) and answers CORS preflight (`OPTIONS`) for `chrome-extension://` and configured studio origins on `/agent/mcp`.
   - Root `package.json` adds `dev:agent-relay` and `dev:ghost` scripts.
-- **Isolated files:** `packages/app/studio/src/ghost/GhostAgentTools.ts`, `packages/app/studio/src/ghost/GhostAgentTools.test.ts`.
-- **Upstream hook points:** `AgentConnection.ts`, `AgentTexts.ts`, `AgentConnectDialog.tsx`, `packages/server/agent-relay/server.js`, `packages/server/agent-relay/relay.js`, `package.json`.
+- **Isolated files:** `packages/app/studio/src/ghost/GhostActions.ts`, `packages/app/studio/src/ghost/GhostAgentTools.ts`, `packages/app/studio/src/ghost/GhostAgentTools.test.ts`.
+- **Upstream hook points:** `AgentConnection.ts`, `AgentTexts.ts`, `AgentConnectDialog.tsx`, `packages/server/agent-relay/server.js`, `packages/server/agent-relay/relay.js`, `packages/server/agent-relay/test/relay.test.js`, `package.json`.
 
 ---
 
