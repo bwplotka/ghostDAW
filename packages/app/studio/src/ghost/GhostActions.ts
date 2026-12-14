@@ -1,5 +1,6 @@
 import {Arrays, int, isDefined, isInstanceOf, Option, UUID} from "@opendaw/lib-std"
 import {ppqn, PPQN} from "@opendaw/lib-dsp"
+import {BoxEditing} from "@opendaw/lib-box"
 import {AudioUnitBox, NoteClipBox, NoteRegionBox, TrackBox} from "@opendaw/studio-boxes"
 import {
     AudioUnitBoxAdapter,
@@ -125,7 +126,9 @@ export namespace GhostActions {
         uuids.forEach(uuid => registry.opt(uuid).ifSome(entry => entries.push(entry)))
         if (entries.length === 0) {return 0}
         const batchUuids = entries.map(entry => entry.uuid)
-        const checkpoint = project.editing.checkpoint()
+        const checkpoint = isInstanceOf(project.editing, BoxEditing)
+            ? Option.wrap(project.editing.checkpoint())
+            : Option.None
         entries.forEach(entry => {
             const validatedTarget: { adapter: Option<TrackBoxAdapter> } = {adapter: Option.None}
             project.editing.modify(() => {
@@ -160,7 +163,7 @@ export namespace GhostActions {
             })
             validatedTarget.adapter.ifSome(targetTrackAdapter => RegionClipResolver.validateTrack(targetTrackAdapter))
         })
-        checkpoint.commit()
+        checkpoint.ifSome(active => active.commit())
         entries.forEach(entry => registry.remove(entry.uuid))
         return entries.length
     }
