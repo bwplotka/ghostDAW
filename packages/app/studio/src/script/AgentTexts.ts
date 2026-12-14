@@ -50,8 +50,9 @@ export namespace AgentTexts {
             name: "get_context",
             description: "Returns what the user focuses in the studio right now: project name, the device being edited " +
                 "(editingDevice), the region open in the editor (editingRegion), the selected objects (selection), " +
-                "playhead and loop range (in PPQN, a quarter note is 960). Objects come as {type, uuid}, " +
-                "resolve them in a script with (await openDAW.getProject()).findByUuid(uuid).",
+                "pending ghost suggestions (ghosts), playhead and loop range (in PPQN, a quarter note is 960). " +
+                "Objects come as {type, uuid}; resolve devices and regions with (await openDAW.getProject()).findByUuid(uuid), " +
+                "and look up NoteClipBox entries under track.clips.",
             inputSchema: {type: "object", properties: {}}
         }
     ]
