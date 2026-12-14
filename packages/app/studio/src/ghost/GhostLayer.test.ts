@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it} from "vitest"
-import {isDefined, Option, Terminable, UUID} from "@opendaw/lib-std"
+import {Arrays, isDefined, Option, Terminable, UUID} from "@opendaw/lib-std"
 import {PPQN} from "@opendaw/lib-dsp"
 import {UpdateTask} from "@opendaw/lib-box"
 import {BoxIO, NoteRegionBox, TrackBox} from "@opendaw/studio-boxes"
@@ -72,13 +72,13 @@ describe("GhostRegistry", () => {
         let notifications = 0
         const sub = registry.subscribe(() => {notifications++})
         const uuid = UUID.generate()
-        registry.register({uuid, kind: "region", source: "demo", replaces: Option.None, targetTrack: Option.None, temporaryTrack: Option.None})
+        registry.register({uuid, kind: "region", source: "demo", replaced: Arrays.empty(), targetTrack: Option.None, temporaryTrack: Option.None})
         expect(registry.count()).toBe(1)
         expect(registry.isGhost(uuid)).toBe(true)
         expect(registry.remove(uuid)).toBe(true)
         expect(registry.count()).toBe(0)
         expect(registry.remove(uuid)).toBe(false)
-        registry.register({uuid, kind: "clip", source: "agent", replaces: Option.None, targetTrack: Option.None, temporaryTrack: Option.None})
+        registry.register({uuid, kind: "clip", source: "agent", replaced: Arrays.empty(), targetTrack: Option.None, temporaryTrack: Option.None})
         registry.clear()
         expect(registry.isEmpty()).toBe(true)
         expect(notifications).toBe(4)

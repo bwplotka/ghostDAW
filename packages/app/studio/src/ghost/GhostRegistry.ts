@@ -4,11 +4,16 @@ import {BoxIO} from "@opendaw/studio-boxes"
 
 export type GhostKind = "region" | "clip"
 
+export type ReplacedRegion = {
+    readonly uuid: UUID.Bytes
+    readonly wasMuted: boolean
+}
+
 export type GhostEntry = {
     readonly uuid: UUID.Bytes
     readonly kind: GhostKind
     readonly source: string
-    readonly replaces: Option<UUID.Bytes>
+    readonly replaced: ReadonlyArray<ReplacedRegion>
     readonly targetTrack: Option<UUID.Bytes>
     readonly temporaryTrack: Option<UUID.Bytes>
 }

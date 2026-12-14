@@ -55,7 +55,7 @@ export class GhostService {
             uuid,
             kind,
             source: "agent",
-            replaces: Option.None,
+            replaced: Arrays.empty(),
             targetTrack: Option.None,
             temporaryTrack: Option.None
         }))

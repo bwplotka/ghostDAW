@@ -1,4 +1,4 @@
-import {int, isDefined, isInstanceOf, Option, UUID} from "@opendaw/lib-std"
+import {Arrays, int, isDefined, isInstanceOf, Option, UUID} from "@opendaw/lib-std"
 import {ppqn, PPQN} from "@opendaw/lib-dsp"
 import {AudioUnitBox, NoteClipBox, NoteRegionBox, TrackBox} from "@opendaw/studio-boxes"
 import {
@@ -11,7 +11,7 @@ import {
     TrackType
 } from "@opendaw/studio-adapters"
 import {Project, RegionClipResolver} from "@opendaw/studio-core"
-import {GhostEntry, GhostRegistry} from "@/ghost/GhostRegistry"
+import {GhostEntry, GhostRegistry, ReplacedRegion} from "@/ghost/GhostRegistry"
 
 type DemoChord = {
     readonly barOffset: int
@@ -56,26 +56,54 @@ export namespace GhostActions {
         return project.api.createInstrument(InstrumentFactories.Vaporisateur).trackBox
     }
 
-    const findFirstOverlappingRegion = (trackBox: TrackBox,
-                                        position: ppqn, complete: ppqn): Option<NoteRegionBox> => {
-        const regions = RegionOverlap.sortedRegions(trackBox)
-        for (const region of regions) {
+    const findOverlappingRegions = (trackBox: TrackBox, position: ppqn, complete: ppqn): ReadonlyArray<NoteRegionBox> => {
+        const overlapping: Array<NoteRegionBox> = []
+        for (const region of RegionOverlap.sortedRegions(trackBox)) {
             if (!isInstanceOf(region, NoteRegionBox)) {continue}
             const start = region.position.getValue()
             const end = start + region.duration.getValue()
-            if (start < complete && end > position) {return Option.wrap(region)}
+            if (start < complete && end > position) {overlapping.push(region)}
         }
-        return Option.None
+        return overlapping
+    }
+
+    const originalMuteState = (registry: GhostRegistry, region: NoteRegionBox): boolean => {
+        for (const entry of registry.entries()) {
+            const match = entry.replaced.find(item => UUID.equals(item.uuid, region.address.uuid))
+            if (isDefined(match)) {return match.wasMuted}
+        }
+        return region.mute.getValue()
+    }
+
+    const isReferencedByOtherGhost = (registry: GhostRegistry,
+                                      regionUuid: UUID.Bytes,
+                                      excludedUuids: ReadonlyArray<UUID.Bytes>): boolean =>
+        registry.entries().some(entry =>
+            !excludedUuids.some(excluded => UUID.equals(excluded, entry.uuid))
+            && entry.replaced.some(item => UUID.equals(item.uuid, regionUuid)))
+
+    const restoreReplacedMuteState = (project: Project,
+                                      registry: GhostRegistry,
+                                      replaced: ReadonlyArray<ReplacedRegion>,
+                                      excludedUuids: ReadonlyArray<UUID.Bytes>): void => {
+        replaced.forEach(item => {
+            if (isReferencedByOtherGhost(registry, item.uuid, excludedUuids)) {return}
+            project.boxGraph.findBox(item.uuid).ifSome(replacedBox => {
+                if (isInstanceOf(replacedBox, NoteRegionBox)) {replacedBox.mute.setValue(item.wasMuted)}
+            })
+        })
     }
 
     export const accept = (project: Project, registry: GhostRegistry, uuids: ReadonlyArray<UUID.Bytes>): int => {
         const entries: Array<GhostEntry> = []
         uuids.forEach(uuid => registry.opt(uuid).ifSome(entry => entries.push(entry)))
         if (entries.length === 0) {return 0}
+        const batchUuids = entries.map(entry => entry.uuid)
         const checkpoint = project.editing.checkpoint()
         entries.forEach(entry => {
             const validatedTarget: { adapter: Option<TrackBoxAdapter> } = {adapter: Option.None}
             project.editing.modify(() => {
+                restoreReplacedMuteState(project, registry, entry.replaced, batchUuids)
                 project.boxGraph.findBox(entry.uuid).ifSome(box => {
                     if (isInstanceOf(box, NoteRegionBox)) {
                         box.mute.setValue(false)
@@ -115,16 +143,13 @@ export namespace GhostActions {
         const entries: Array<GhostEntry> = []
         uuids.forEach(uuid => registry.opt(uuid).ifSome(entry => entries.push(entry)))
         if (entries.length === 0) {return 0}
+        const batchUuids = entries.map(entry => entry.uuid)
         project.editing.modify(() => {
             entries.forEach(entry => {
                 project.boxGraph.findBox(entry.uuid).ifSome(box => {
                     if (isInstanceOf(box, NoteRegionBox) || isInstanceOf(box, NoteClipBox)) {box.delete()}
                 })
-                entry.replaces.ifSome(replacedUuid => {
-                    project.boxGraph.findBox(replacedUuid).ifSome(replacedBox => {
-                        if (isInstanceOf(replacedBox, NoteRegionBox)) {replacedBox.mute.setValue(false)}
-                    })
-                })
+                restoreReplacedMuteState(project, registry, entry.replaced, batchUuids)
                 deleteTemporaryTrackIfEmpty(project, entry.temporaryTrack)
             })
         })
@@ -146,9 +171,11 @@ export namespace GhostActions {
         project.editing.modify(() => {
             const nextMuted = !box.mute.getValue()
             box.mute.setValue(nextMuted)
-            entry.replaces.ifSome(replacedUuid => {
-                project.boxGraph.findBox(replacedUuid).ifSome(replacedBox => {
-                    if (isInstanceOf(replacedBox, NoteRegionBox)) {replacedBox.mute.setValue(!nextMuted)}
+            entry.replaced.forEach(item => {
+                project.boxGraph.findBox(item.uuid).ifSome(replacedBox => {
+                    if (isInstanceOf(replacedBox, NoteRegionBox)) {
+                        replacedBox.mute.setValue(nextMuted ? item.wasMuted : true)
+                    }
                 })
             })
             if (isInstanceOf(box, NoteRegionBox)) {
@@ -181,25 +208,29 @@ export namespace GhostActions {
             const hasSpace = RegionOverlap.hasSpace(project.boxAdapters, primaryTrack, rawStart, rawStart + duration)
             const target: {
                 trackBox: TrackBox,
-                replaces: Option<UUID.Bytes>,
+                replaced: ReadonlyArray<ReplacedRegion>,
                 targetTrack: Option<UUID.Bytes>,
                 temporaryTrack: Option<UUID.Bytes>
             } = (() => {
                 if (hasSpace) {
                     return {
                         trackBox: primaryTrack,
-                        replaces: Option.None,
+                        replaced: Arrays.empty(),
                         targetTrack: Option.None,
                         temporaryTrack: Option.None
                     }
                 }
-                const overlap = findFirstOverlappingRegion(primaryTrack, rawStart, rawStart + duration)
-                overlap.ifSome(existingRegion => existingRegion.mute.setValue(true))
+                const overlapping = findOverlappingRegions(primaryTrack, rawStart, rawStart + duration)
+                const replaced: ReadonlyArray<ReplacedRegion> = overlapping.map(existingRegion => ({
+                    uuid: existingRegion.address.uuid,
+                    wasMuted: originalMuteState(registry, existingRegion)
+                }))
+                overlapping.forEach(existingRegion => existingRegion.mute.setValue(true))
                 const trackAdapter = project.boxAdapters.adapterFor(primaryTrack, TrackBoxAdapter)
                 const ghostTrack = project.api.createNoteTrack(trackAdapter.audioUnit)
                 return {
                     trackBox: ghostTrack,
-                    replaces: overlap.map(existingRegion => existingRegion.address.uuid),
+                    replaced,
                     targetTrack: Option.wrap(primaryTrack.address.uuid),
                     temporaryTrack: Option.wrap(ghostTrack.address.uuid)
                 }
@@ -231,7 +262,7 @@ export namespace GhostActions {
                 uuid: region.address.uuid,
                 kind: "region",
                 source: "demo",
-                replaces: target.replaces,
+                replaced: target.replaced,
                 targetTrack: target.targetTrack,
                 temporaryTrack: target.temporaryTrack
             })
