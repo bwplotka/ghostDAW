@@ -30,6 +30,13 @@ component
   &.muted
     filter: saturate(25%)
 
+  &.ghost
+    outline: 1px dashed color-mix(in srgb, var(--color-blue) 90%, transparent)
+    outline-offset: -1px
+
+    > div.content
+      background-color: color-mix(in srgb, var(--color-blue) 12%, transparent)
+
   &.waiting > div.content
     > div.progress
       border: 1px hsl(var(--hue), 50%, 60%) dashed

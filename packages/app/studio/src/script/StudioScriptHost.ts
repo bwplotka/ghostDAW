@@ -1,6 +1,6 @@
 import {Files} from "@opendaw/lib-dom"
 import {RouteLocation} from "@opendaw/lib-jsx"
-import {Arrays, DefaultObservableValue, Option, Optional, panic, RuntimeNotifier, UUID} from "@opendaw/lib-std"
+import {Arrays, DefaultObservableValue, Option, Optional, panic, Procedure, RuntimeNotifier, UUID} from "@opendaw/lib-std"
 import {Promises} from "@opendaw/lib-runtime"
 import {MixdownOptions, ScriptHost} from "@opendaw/studio-scripting"
 import {AudioContexts, OfflineEngineRenderer, Project} from "@opendaw/studio-core"
@@ -21,7 +21,11 @@ export namespace StudioScriptHost {
         return [{description: mimeType, accept: {[mimeType]: [extension]}}]
     }
 
-    export const create = (service: StudioService): ScriptHost => {
+    export type Options = {
+        readonly onApplyUpdates?: Procedure<ReadonlyArray<UpdateTask<BoxIO.TypeMap>>>
+    }
+
+    export const create = (service: StudioService, options?: Options): ScriptHost => {
         const pendingSamples = UUID.newSet<UUID.Bytes>(uuid => uuid)
         return new ScriptHost({
             openProject: async (buffer: ArrayBufferLike, name?: string): Promise<void> => {
@@ -43,6 +47,7 @@ export namespace StudioScriptHost {
                             return
                         }
                         project.editing.modify(() => applyUpdateTasks(project.boxGraph, updates))
+                        options?.onApplyUpdates?.(updates)
                         RouteLocation.get().navigateTo("/create")
                     }
                 }),

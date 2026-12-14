@@ -46,6 +46,7 @@ export const installClipContextMenu = ({element, project, selection, capturing, 
                 MenuItem.default({label: "Delete"})
                     .setTriggerProcedure(() => editing.modify(() =>
                         selection.selected().forEach(clip => clip.box.delete()))),
+                ...service.ghostService.menuItemsForClips(project, selection),
                 MenuItem.default({label: "Rename"})
                     .setTriggerProcedure(() => Surface.get(element).requestFloatingTextInput(client, clip.label)
                         .then(value => {

@@ -13,6 +13,7 @@ import {FooterItem} from "@/ui/FooterItem"
 import {EngineAddresses} from "@opendaw/studio-adapters"
 import {LatencyWarning} from "@/ui/LatencyWarning"
 import {StorageUsage} from "@/storage/StorageUsage"
+import {GhostFooterItem} from "@/ghost/GhostFooterItem"
 
 const className = Html.adoptStyleSheet(css, "footer")
 
@@ -61,6 +62,7 @@ export const Footer = ({lifecycle, service}: Construct) => {
                     }),
                     Events.subscribe(component, "click", () => agentConnection.disconnect()))
             }}/>
+            <GhostFooterItem lifecycle={lifecycle} service={service}/>
             <FooterItem className="name" title="Project"
                         onInit={({component, value}) => {
                             const profileLifecycle = lifecycle.own(new Terminator())

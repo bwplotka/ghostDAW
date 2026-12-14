@@ -59,6 +59,7 @@ export const ClipLane = ({lifecycle, service, trackManager, adapter}: Construct)
             const placeholder: HTMLElement = (
                 <ClipPlaceholder lifecycle={terminator}
                                  project={project}
+                                 ghostRegistry={service.ghostService.registry}
                                  adapter={adapter}
                                  gridColumn={`${index + 1} / ${index + 2}`}/>
             )

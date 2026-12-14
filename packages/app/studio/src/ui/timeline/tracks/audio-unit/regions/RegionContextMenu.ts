@@ -81,6 +81,7 @@ export const installRegionContextMenu =
                 MenuItem.default({label: "Delete", shortcut: "⌫"})
                     .setTriggerProcedure(() => editing.modify(() => selection.selected().slice()
                         .forEach(adapter => adapter.box.delete()))),
+                ...service.ghostService.menuItemsForRegions(project, selection),
                 MenuItem.default({label: "Duplicate", shortcut: RegionsShortcuts["duplicate-regions"].shortcut.format()})
                     .setTriggerProcedure(() => RegionDuplication.duplicateSelected(project)),
                 MenuItem.default({
