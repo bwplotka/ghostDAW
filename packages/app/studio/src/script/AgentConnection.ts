@@ -191,7 +191,9 @@ export class AgentConnection {
 
     async #callTool(name: string, args: unknown): Promise<AgentToolResult> {
         if (name !== "begin_task" && name !== "end_task" && !this.#cancelled && this.#task.isEmpty()) {
-            this.#beginTask(AgentConnection.ReadingTitle)
+            this.#beginTask(GhostAgentTools.isMutatingTool(name)
+                ? AgentConnection.ChangingTitle
+                : AgentConnection.ReadingTitle)
         }
         switch (name) {
             case "get_api": {
@@ -235,13 +237,15 @@ export class AgentConnection {
                 this.#endTask()
                 return ok("ok")
             default: {
-                const ghostResult = GhostAgentTools.callTool(
-                    this.#service.optProject, this.#service.ghostService.registry, name, args)
-                if (ghostResult.nonEmpty()) {
-                    this.#countCall()
-                    return ghostResult.unwrap()
+                if (!GhostAgentTools.isGhostTool(name)) {return failure(`Unknown tool ${name}`)}
+                if (GhostAgentTools.isMutatingTool(name) && this.#cancelled) {
+                    return failure(AgentConnection.CancelledMessage)
                 }
-                return failure(`Unknown tool ${name}`)
+                this.#countCall()
+                const outcome = tryCatch(() => GhostAgentTools.callTool(
+                    this.#service.optProject, this.#service.ghostService.registry, name, args))
+                if (outcome.status === "failure") {return failure(Errors.toString(outcome.error))}
+                return outcome.value.unwrapOrElse(() => failure(`Unknown tool ${name}`))
             }
         }
     }

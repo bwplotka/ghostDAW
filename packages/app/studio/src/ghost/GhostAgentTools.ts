@@ -123,6 +123,9 @@ export namespace GhostAgentTools {
     export const isGhostTool = (name: string): boolean =>
         name === "propose_notes" || name === "list_ghosts" || name === "resolve_ghost"
 
+    export const isMutatingTool = (name: string): boolean =>
+        name === "propose_notes" || name === "resolve_ghost"
+
     export const callTool = (optProject: Option<Project>,
                              registry: GhostRegistry,
                              name: string,
