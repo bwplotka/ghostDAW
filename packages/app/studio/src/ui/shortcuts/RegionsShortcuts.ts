@@ -29,7 +29,7 @@ export const RegionsShortcutsFactory = ShortcutValidator.validate({
         description: "Reject selected ghost suggestions"
     },
     "ghost-audition": {
-        shortcut: Shortcut.of(Key.KeyB, {alt: true}),
+        shortcut: Shortcut.of(Key.KeyB),
         description: "Toggle A/B audition on selected ghost suggestion"
     }
 })
