@@ -1,5 +1,5 @@
 import {Exec, int, isNotNull, Notifier, Option, Subscription, UUID} from "@opendaw/lib-std"
-import {BoxGraph, UpdateTask} from "@opendaw/lib-box"
+import {UpdateTask} from "@opendaw/lib-box"
 import {BoxIO} from "@opendaw/studio-boxes"
 
 export type GhostKind = "region" | "clip"
@@ -62,12 +62,6 @@ export class GhostRegistry {
         if (this.#entries.isEmpty()) {return}
         this.#entries.clear()
         this.#notifier.notify()
-    }
-
-    pruneDeleted(boxGraph: BoxGraph): int {
-        const removed = this.#entries.removeByPredicate(entry => boxGraph.findBox(entry.uuid).isEmpty())
-        if (removed > 0) {this.#notifier.notify()}
-        return removed
     }
 
     subscribe(observer: Exec): Subscription {return this.#notifier.subscribe(observer)}
