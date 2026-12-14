@@ -32,6 +32,7 @@ import {SoundfontToSampler} from "@/ui/browse/SoundfontToSampler"
 import {CreateTrackButtons} from "@/ui/browse/CreateTrackButtons"
 import {TourAnchors} from "@/ui/tour/TourAnchors"
 import {TrackGrouping} from "@/ui/timeline/tracks/audio-unit/TrackGrouping"
+import {GhostRegionOverlay} from "@/ghost/GhostRegionOverlay"
 
 const className = Html.adoptStyleSheet(css, "AudioUnitsTimeline")
 
@@ -113,6 +114,11 @@ export const AudioUnitsTimeline = ({lifecycle, service}: Construct) => {
                          scrollModel={scrollModel}
                          scrollContainer={scrollContainer}
                          range={range}/>
+            <GhostRegionOverlay lifecycle={lifecycle}
+                                service={service}
+                                manager={manager}
+                                range={range}
+                                scrollContainer={scrollContainer}/>
             {scrollContainer}
             {scroller}
         </div>

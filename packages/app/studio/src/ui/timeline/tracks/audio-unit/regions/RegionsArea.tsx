@@ -28,7 +28,6 @@ import {RegionsShortcuts} from "@/ui/shortcuts/RegionsShortcuts"
 import {WheelScaling} from "@/ui/timeline/WheelScaling"
 import {moveByWheelPixels} from "@/ui/timeline/editors/WheelScroll"
 import {AudioReversals} from "@/service/AudioReversals"
-import {GhostRegionOverlay} from "@/ghost/GhostRegionOverlay"
 
 const className = Html.adoptStyleSheet(css, "RegionsArea")
 
@@ -51,8 +50,6 @@ export const RegionsArea = ({lifecycle, service, manager, scrollModel, scrollCon
             <CutCursor lifecycle={lifecycle} position={markerPosition} range={range}/>
             <TimeSelectionOverlay lifecycle={lifecycle} manager={manager} range={range}
                                   scrollContainer={scrollContainer} selection={timeSelection}/>
-            <GhostRegionOverlay lifecycle={lifecycle} service={service} manager={manager}
-                                range={range} scrollContainer={scrollContainer}/>
         </div>
     )
     TourAnchors.registerRect(lifecycle, element, () => firstTrackRect(element, manager), "regions")
