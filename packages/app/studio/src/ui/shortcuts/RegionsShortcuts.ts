@@ -19,6 +19,18 @@ export const RegionsShortcutsFactory = ShortcutValidator.validate({
     "loop-selection": {
         shortcut: Shortcut.of(Key.KeyL, {ctrl: true, shift: true}),
         description: "Loop selected regions"
+    },
+    "ghost-accept": {
+        shortcut: Shortcut.of(Key.Enter),
+        description: "Accept selected ghost suggestions"
+    },
+    "ghost-reject": {
+        shortcut: Shortcut.of(Key.Escape),
+        description: "Reject selected ghost suggestions"
+    },
+    "ghost-audition": {
+        shortcut: Shortcut.of(Key.KeyB, {alt: true}),
+        description: "Toggle A/B audition on selected ghost suggestion"
     }
 })
 
