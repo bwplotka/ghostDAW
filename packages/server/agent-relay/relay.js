@@ -14,6 +14,7 @@ const notConnected = "No studio is connected with this token. Ask the user to op
 
 export const createRelay = ({
                                 host = "127.0.0.1", port = 8790, tokenFile = null, origins,
+                                allowChromeExtensions = false,
                                 tokenTtl = 30 * 24 * 60 * 60 * 1000, callTimeout = 60_000, maxPending = 8,
                                 maxBody = 1024 * 1024, helloTimeout = 10_000, now = Date.now,
                                 failureLimit = 10, failureWindow = 60_000, blockDuration = 10 * 60_000, log = () => {}
@@ -140,8 +141,10 @@ export const createRelay = ({
                 throw {code: -32601, message: `Unknown method ${method}`}
         }
     }
+    const ChromeExtensionOrigin = /^chrome-extension:\/\/[a-p]{32}$/
     const isAllowedCorsOrigin = origin =>
-        typeof origin === "string" && (origins.includes(origin) || origin.startsWith("chrome-extension://"))
+        typeof origin === "string"
+        && (origins.includes(origin) || (allowChromeExtensions && ChromeExtensionOrigin.test(origin)))
     const corsHeaders = request => {
         const origin = request.headers["origin"]
         if (!isAllowedCorsOrigin(origin)) {return {}}

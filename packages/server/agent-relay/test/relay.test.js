@@ -214,8 +214,8 @@ describe("agent relay limits", () => {
     })
 
     it("answers CORS preflight for Chrome extensions and allowed origins without auth", async () => {
-        const {relay, port} = await startRelay()
-        const extOrigin = "chrome-extension://abcdefghijklmnop"
+        const {relay, port} = await startRelay({allowChromeExtensions: true})
+        const extOrigin = "chrome-extension://abcdefghijklmnopabcdefghijklmnop"
         const preflight = await fetch(`http://127.0.0.1:${port}/agent/mcp`, {
             method: "OPTIONS",
             headers: {Origin: extOrigin}

@@ -7,6 +7,7 @@ const relay = createRelay({
     host: "127.0.0.1",
     port: Number(process.env.PORT ?? 8790),
     tokenFile: "data/tokens.json",
+    allowChromeExtensions: isDev || process.env.ALLOW_CHROME_EXTENSIONS === "true",
     origins: isDev
         ? ["http://localhost:8080", "http://localhost:8081", "http://localhost:8082", "http://localhost:8083",
             "http://localhost:8084", "http://localhost:8085", "http://localhost:8086", "http://localhost:8087",
