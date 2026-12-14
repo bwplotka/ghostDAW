@@ -90,7 +90,9 @@ export namespace RegionRenderer {
                 context.fillRect(x0Int, 0, xnInt, labelHeight)
                 context.fillStyle = contentBackground
                 context.fillRect(x0Int, labelHeight, xnInt, height - labelHeight)
-                const maxTextWidth = xnInt - 3 * dpr // subtract text-padding
+                const isGhost = tracks.service.ghostService.registry.isGhost(region.uuid)
+                const reservedGhostWidth = isGhost ? GhostRenderer.reservedBadgeWidth(context, xnInt, dpr) : 0
+                const maxTextWidth = Math.max(0, xnInt - 3 * dpr - reservedGhostWidth) // subtract text-padding
                 context.fillStyle = labelColor
                 if (strategy.readMirror(region)) {
                     context.font = `italic ${fontSize}px ${fontFamily}`
@@ -167,7 +169,7 @@ export namespace RegionRenderer {
                     context.fillRect(x1Int - dpr, labelHeight, dpr, height - labelHeight)
                     context.fillRect(x0Int, height - dpr, xnInt, dpr)
                 }
-                if (tracks.service.ghostService.registry.isGhost(region.uuid)) {
+                if (isGhost) {
                     GhostRenderer.paintOverlay(context, x0Int, xnInt, labelHeight, height, dpr, region.mute || trackDisabled)
                 }
             }
