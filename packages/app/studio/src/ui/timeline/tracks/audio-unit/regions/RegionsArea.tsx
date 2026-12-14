@@ -28,6 +28,7 @@ import {RegionsShortcuts} from "@/ui/shortcuts/RegionsShortcuts"
 import {WheelScaling} from "@/ui/timeline/WheelScaling"
 import {moveByWheelPixels} from "@/ui/timeline/editors/WheelScroll"
 import {AudioReversals} from "@/service/AudioReversals"
+import {GhostRegionOverlay} from "@/ghost/GhostRegionOverlay"
 
 const className = Html.adoptStyleSheet(css, "RegionsArea")
 
@@ -50,6 +51,8 @@ export const RegionsArea = ({lifecycle, service, manager, scrollModel, scrollCon
             <CutCursor lifecycle={lifecycle} position={markerPosition} range={range}/>
             <TimeSelectionOverlay lifecycle={lifecycle} manager={manager} range={range}
                                   scrollContainer={scrollContainer} selection={timeSelection}/>
+            <GhostRegionOverlay lifecycle={lifecycle} service={service} manager={manager}
+                                range={range} scrollContainer={scrollContainer}/>
         </div>
     )
     TourAnchors.registerRect(lifecycle, element, () => firstTrackRect(element, manager), "regions")
@@ -70,6 +73,7 @@ export const RegionsArea = ({lifecycle, service, manager, scrollModel, scrollCon
             () => AudioReversals.reverseSelection(service, regionSelection.selected())),
         shortcuts.register(RegionsShortcuts["snapping-finer"].shortcut, () => snapping.stepFiner(), {allowRepeat: true}),
         shortcuts.register(RegionsShortcuts["snapping-coarser"].shortcut, () => snapping.stepCoarser(), {allowRepeat: true}),
+        service.ghostService.installRegionShortcuts(shortcuts, project),
         installAutoScroll(element, (deltaX, deltaY) => {
             if (deltaY !== 0) {scrollModel.moveBy(deltaY)}
             if (deltaX !== 0) {range.moveUnitBy(deltaX * range.unitsPerPixel * Config.AutoScrollHorizontalSpeed)}

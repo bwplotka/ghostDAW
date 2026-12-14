@@ -12,6 +12,7 @@ Update this document in every commit that introduces, changes, or upstreams a fo
 | Fork README | `implemented` | `not-planned-upstream` | Describes `ghostDAW` plan and links to upstream `openDAW` README | `README.md` |
 | Ghost suggestion layer for MIDI regions and clips | `implemented` | `not-planned-upstream` | Upstream policy explicitly rejects AI-proposed musical compositions | `StudioService.ts`, `StudioMenu.ts`, `Footer.tsx`, `RegionLane.tsx`, `RegionRenderer.ts`, `RegionContextMenu.ts`, `ClipLane.tsx`, `ClipPlaceholder.tsx`, `Clip.tsx`, `Clip.sass`, `ClipContextMenu.ts`, `StudioScriptHost.ts`, `AgentConnection.ts`, `AgentTexts.ts` |
 | MCP ghost proposal tools and Chrome extension relay support | `implemented` | `not-planned-upstream` | Direct musical proposal tools (`propose_notes`, `list_ghosts`, `resolve_ghost`), universal MCP JSON copy, and dev HTTP/extension CORS | `AgentConnection.ts`, `AgentTexts.ts`, `AgentConnectDialog.tsx`, `packages/server/agent-relay/server.js`, `packages/server/agent-relay/relay.js`, `packages/server/agent-relay/test/relay.test.js`, `package.json` |
+| Inline ghost action bar and keyboard shortcuts | `implemented` | `not-planned-upstream` | Floating Accept/A-B/Reject bar on selected ghost regions plus Enter/Esc/Alt+B shortcuts | `RegionsArea.tsx`, `RegionsShortcuts.ts` |
 
 ## Upstream PR tracker
 
@@ -59,7 +60,7 @@ Track fixes and improvements opened as Draft PRs against `andremichelle/openDAW`
 
 #### Isolated files and upstream hook points
 
-- **Isolated directory:** `packages/app/studio/src/ghost/` (`GhostRegistry.ts`, `GhostActions.ts`, `GhostRenderer.ts`, `GhostFooterItem.tsx`, `GhostService.ts`, `GhostLayer.test.ts`).
+- **Isolated directory:** `packages/app/studio/src/ghost/` (`GhostRegistry.ts`, `GhostActions.ts`, `GhostRenderer.ts`, `GhostFooterItem.tsx`, `GhostRegionOverlay.tsx`, `GhostRegionOverlay.sass`, `GhostSelectionActions.ts`, `GhostService.ts`, `GhostLayer.test.ts`, `GhostInlineControls.test.ts`).
 - **Upstream hook points:**
   - `packages/app/studio/src/service/StudioService.ts` (owns and binds `GhostService`)
   - `packages/app/studio/src/service/StudioMenu.ts` (`Ghost Suggestions` submenu)
@@ -89,5 +90,4 @@ Track fixes and improvements opened as Draft PRs against `andremichelle/openDAW`
 ## Planned fork-only features
 
 - Multi-variation ghost proposals (cycle 2-3 alternatives in one slot while looping)
-- Floating in-canvas Accept/Reject action buttons directly on hovered ghost regions and clips
-- Bar-range prompt dialog backed by direct LLM or local MCP agent relay
+- Dedicated Chrome sidebar extension talking to ghostDAW's `/agent/mcp` relay (or WebMCP) so any browser sidebar agent can propose ghost boxes

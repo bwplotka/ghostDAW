@@ -1,4 +1,5 @@
 import {Arrays, DefaultObservableValue, Option, Selection, Terminable, Terminator, UUID} from "@opendaw/lib-std"
+import {ShortcutContext} from "@opendaw/lib-dom"
 import {UpdateTask} from "@opendaw/lib-box"
 import {BoxIO} from "@opendaw/studio-boxes"
 import {AnyClipBoxAdapter, AnyRegionBoxAdapter} from "@opendaw/studio-adapters"
@@ -8,6 +9,8 @@ import {StudioService} from "@/service/StudioService"
 import {ProjectProfileService} from "@/service/ProjectProfileService"
 import {GhostActions} from "@/ghost/GhostActions"
 import {GhostEntry, GhostRegistry} from "@/ghost/GhostRegistry"
+import {GhostSelectionActions} from "@/ghost/GhostSelectionActions"
+import {RegionsShortcuts} from "@/ui/shortcuts/RegionsShortcuts"
 
 export class GhostService {
     readonly #service: StudioService
@@ -153,15 +156,30 @@ export class GhostService {
         ))
     }
 
-    #acceptRejectItems(project: Project, ghostUuids: ReadonlyArray<UUID.Bytes>): ReadonlyArray<MenuItem> {
+    installRegionShortcuts(shortcuts: ShortcutContext, project: Project): Terminable {
+        const terminator = new Terminator()
+        terminator.ownAll(
+            shortcuts.register(RegionsShortcuts["ghost-accept"].shortcut,
+                () => GhostSelectionActions.acceptSelected(project, this.#registry)),
+            shortcuts.register(RegionsShortcuts["ghost-reject"].shortcut,
+                () => GhostSelectionActions.rejectSelected(project, this.#registry)),
+            shortcuts.register(RegionsShortcuts["ghost-audition"].shortcut,
+                () => GhostSelectionActions.auditionSelected(project, this.#registry))
+        )
+        return terminator
+    }
+
+    #acceptRejectItems(project: Project, ghostUuids: ReadonlyArray<UUID.Bytes>, includeShortcuts: boolean): ReadonlyArray<MenuItem> {
         const single = ghostUuids.length === 1
         return [
             MenuItem.default({
                 label: single ? "Accept Ghost" : `Accept ${ghostUuids.length} Ghosts`,
+                shortcut: includeShortcuts ? RegionsShortcuts["ghost-accept"].shortcut.format() : undefined,
                 separatorBefore: true
             }).setTriggerProcedure(() => GhostActions.accept(project, this.#registry, ghostUuids)),
             MenuItem.default({
-                label: single ? "Reject Ghost" : `Reject ${ghostUuids.length} Ghosts`
+                label: single ? "Reject Ghost" : `Reject ${ghostUuids.length} Ghosts`,
+                shortcut: includeShortcuts ? RegionsShortcuts["ghost-reject"].shortcut.format() : undefined
             }).setTriggerProcedure(() => GhostActions.reject(project, this.#registry, ghostUuids))
         ]
     }
@@ -171,12 +189,14 @@ export class GhostService {
             .filter(region => this.#registry.isGhost(region.uuid))
             .map(region => region.uuid)
         if (ghostUuids.length === 0) {return Arrays.empty()}
-        const items = this.#acceptRejectItems(project, ghostUuids)
+        const items = this.#acceptRejectItems(project, ghostUuids, true)
         if (ghostUuids.length !== 1) {return items}
         return [
             ...items,
-            MenuItem.default({label: "Toggle Ghost Audition (A/B)"})
-                .setTriggerProcedure(() => GhostActions.toggleAudition(project, this.#registry, ghostUuids[0]))
+            MenuItem.default({
+                label: "Toggle Ghost Audition (A/B)",
+                shortcut: RegionsShortcuts["ghost-audition"].shortcut.format()
+            }).setTriggerProcedure(() => GhostActions.toggleAudition(project, this.#registry, ghostUuids[0]))
         ]
     }
 
@@ -185,6 +205,6 @@ export class GhostService {
             .filter(clip => this.#registry.isGhost(clip.uuid))
             .map(clip => clip.uuid)
         if (ghostUuids.length === 0) {return Arrays.empty()}
-        return this.#acceptRejectItems(project, ghostUuids)
+        return this.#acceptRejectItems(project, ghostUuids, false)
     }
 }
