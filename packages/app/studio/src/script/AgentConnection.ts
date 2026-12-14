@@ -282,7 +282,11 @@ export class AgentConnection {
     }
 
     #scriptHost(): ScriptHost {
-        if (this.#host.isEmpty()) {this.#host = Option.wrap(StudioScriptHost.create(this.#service))}
+        if (this.#host.isEmpty()) {
+            this.#host = Option.wrap(StudioScriptHost.create(this.#service, {
+                onApplyUpdates: updates => this.#service.ghostService.registerFromAgentUpdates(updates)
+            }))
+        }
         return this.#host.unwrap()
     }
 
