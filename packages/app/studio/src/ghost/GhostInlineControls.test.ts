@@ -86,10 +86,12 @@ describe("GhostSelectionActions", () => {
         expect(registry.isEmpty()).toBe(true)
     })
 
-    it("clamps overlay anchor horizontally and drops inside track when near top edge", async () => {
+    it("clamps overlay anchor horizontally and vertically inside viewport bounds", async () => {
         const {GhostSelectionActions} = await import("@/ghost/GhostSelectionActions")
-        expect(GhostSelectionActions.computeOverlayAnchor(120, 80, 600, 180, 24)).toEqual({x: 120, y: 52})
-        expect(GhostSelectionActions.computeOverlayAnchor(550, 80, 600, 180, 24)).toEqual({x: 416, y: 52})
-        expect(GhostSelectionActions.computeOverlayAnchor(-20, 10, 600, 180, 24)).toEqual({x: 4, y: 14})
+        expect(GhostSelectionActions.computeOverlayAnchor(120, 80, 600, 400, 180, 24)).toEqual({x: 120, y: 52})
+        expect(GhostSelectionActions.computeOverlayAnchor(550, 80, 600, 400, 180, 24)).toEqual({x: 416, y: 52})
+        expect(GhostSelectionActions.computeOverlayAnchor(-20, 10, 600, 400, 180, 24)).toEqual({x: 4, y: 14})
+        expect(GhostSelectionActions.computeOverlayAnchor(120, -30, 600, 400, 180, 24)).toEqual({x: 120, y: 4})
+        expect(GhostSelectionActions.computeOverlayAnchor(120, 500, 600, 400, 180, 24)).toEqual({x: 120, y: 372})
     })
 })

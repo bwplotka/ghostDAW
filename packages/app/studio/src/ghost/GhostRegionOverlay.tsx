@@ -100,7 +100,7 @@ export const GhostRegionOverlay = ({lifecycle, service, manager, range, scrollCo
         const barWidth = Math.max(bar.offsetWidth, 160)
         const barHeight = Math.max(bar.offsetHeight, 24)
         const {x, y} = GhostSelectionActions.computeOverlayAnchor(
-            range.unitToX(primary.position), trackTop, container.clientWidth, barWidth, barHeight)
+            range.unitToX(primary.position), trackTop, container.clientWidth, container.clientHeight, barWidth, barHeight)
         bar.style.setProperty("--ghost-x", `${x}px`)
         bar.style.setProperty("--ghost-y", `${y}px`)
     }

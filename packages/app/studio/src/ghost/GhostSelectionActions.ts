@@ -32,13 +32,16 @@ export namespace GhostSelectionActions {
     export const computeOverlayAnchor = (regionX: number,
                                          trackTop: number,
                                          overlayWidth: number,
+                                         overlayHeight: number,
                                          barWidth: number,
                                          barHeight: number): Readonly<Point> => {
         const padding = 4
         const maxX = Math.max(padding, overlayWidth - barWidth - padding)
+        const maxY = Math.max(padding, overlayHeight - barHeight - padding)
         const x = clamp(Math.floor(regionX), padding, maxX)
-        const above = trackTop - barHeight - padding
-        const y = above >= padding ? above : trackTop + padding
+        const preferredY = trackTop - barHeight - padding
+        const rawY = preferredY >= padding ? preferredY : trackTop + padding
+        const y = clamp(Math.floor(rawY), padding, maxY)
         return {x, y}
     }
 }
