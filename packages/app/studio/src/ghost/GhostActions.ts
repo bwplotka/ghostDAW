@@ -10,7 +10,7 @@ import {
     TrackBoxAdapter,
     TrackType
 } from "@opendaw/studio-adapters"
-import {Project} from "@opendaw/studio-core"
+import {Project, RegionClipResolver} from "@opendaw/studio-core"
 import {GhostEntry, GhostRegistry} from "@/ghost/GhostRegistry"
 
 type DemoChord = {
@@ -74,22 +74,29 @@ export namespace GhostActions {
         if (entries.length === 0) {return 0}
         const checkpoint = project.editing.checkpoint()
         entries.forEach(entry => {
+            const validatedTarget: { adapter: Option<TrackBoxAdapter> } = {adapter: Option.None}
             project.editing.modify(() => {
                 project.boxGraph.findBox(entry.uuid).ifSome(box => {
                     if (isInstanceOf(box, NoteRegionBox)) {
                         box.mute.setValue(false)
                         if (entry.targetTrack.nonEmpty() && entry.temporaryTrack.nonEmpty()) {
-                            entry.targetTrack.ifSome(targetTrackUuid => {
-                                project.boxGraph.findBox(targetTrackUuid).ifSome(targetTrackBox => {
-                                    if (!isInstanceOf(targetTrackBox, TrackBox)) {return}
-                                    const targetTrackAdapter = project.boxAdapters.adapterFor(targetTrackBox, TrackBoxAdapter)
-                                    const position = box.position.getValue()
-                                    const complete = position + box.duration.getValue()
-                                    const solver = project.overlapResolver.fromRange(targetTrackAdapter, position, complete)
-                                    box.regions.refer(targetTrackBox.regions)
-                                    solver()
+                            const tempTrackUuid = entry.temporaryTrack.unwrap()
+                            const stillOnTemporaryTrack = box.regions.targetVertex
+                                .mapOr(vertex => UUID.equals(vertex.box.address.uuid, tempTrackUuid), false)
+                            if (stillOnTemporaryTrack) {
+                                entry.targetTrack.ifSome(targetTrackUuid => {
+                                    project.boxGraph.findBox(targetTrackUuid).ifSome(targetTrackBox => {
+                                        if (!isInstanceOf(targetTrackBox, TrackBox)) {return}
+                                        const targetTrackAdapter = project.boxAdapters.adapterFor(targetTrackBox, TrackBoxAdapter)
+                                        const position = box.position.getValue()
+                                        const complete = position + box.duration.getValue()
+                                        const solver = RegionClipResolver.fromRange(targetTrackAdapter, position, complete)
+                                        box.regions.refer(targetTrackBox.regions)
+                                        solver()
+                                        validatedTarget.adapter = Option.wrap(targetTrackAdapter)
+                                    })
                                 })
-                            })
+                            }
                             deleteTemporaryTrackIfEmpty(project, entry.temporaryTrack)
                         }
                     } else if (isInstanceOf(box, NoteClipBox)) {
@@ -97,6 +104,7 @@ export namespace GhostActions {
                     }
                 })
             })
+            validatedTarget.adapter.ifSome(targetTrackAdapter => RegionClipResolver.validateTrack(targetTrackAdapter))
         })
         checkpoint.commit()
         entries.forEach(entry => registry.remove(entry.uuid))
