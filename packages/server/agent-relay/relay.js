@@ -14,6 +14,7 @@ const notConnected = "No studio is connected with this token. Ask the user to op
 
 export const createRelay = ({
                                 host = "127.0.0.1", port = 8790, tokenFile = null, origins,
+                                allowChromeExtensions = false,
                                 tokenTtl = 30 * 24 * 60 * 60 * 1000, callTimeout = 60_000, maxPending = 8,
                                 maxBody = 1024 * 1024, helloTimeout = 10_000, now = Date.now,
                                 failureLimit = 10, failureWindow = 60_000, blockDuration = 10 * 60_000, log = () => {}
@@ -140,6 +141,20 @@ export const createRelay = ({
                 throw {code: -32601, message: `Unknown method ${method}`}
         }
     }
+    const ChromeExtensionOrigin = /^chrome-extension:\/\/[a-p]{32}$/
+    const isAllowedCorsOrigin = origin =>
+        typeof origin === "string"
+        && (origins.includes(origin) || (allowChromeExtensions && ChromeExtensionOrigin.test(origin)))
+    const corsHeaders = request => {
+        const origin = request.headers["origin"]
+        if (!isAllowedCorsOrigin(origin)) {return {}}
+        return {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Methods": "POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id",
+            "Vary": "Origin"
+        }
+    }
     const respond = (response, status, body) => {
         response.writeHead(status, {"Content-Type": "application/json"})
         response.end(body === undefined ? "" : JSON.stringify(body))
@@ -162,6 +177,11 @@ export const createRelay = ({
         request.on("error", reject)
     })
     const handleMcp = async (request, response) => {
+        Object.entries(corsHeaders(request)).forEach(([key, value]) => response.setHeader(key, value))
+        if (request.method === "OPTIONS") {
+            response.writeHead(204)
+            return response.end()
+        }
         const client = clientOf(request)
         if (limiter.isBlocked(client)) {return respond(response, 429, {error: "Too many failed attempts"})}
         const header = request.headers["authorization"]
@@ -172,7 +192,7 @@ export const createRelay = ({
             return respond(response, 401, {error: "Unknown or expired token"})
         }
         if (request.method !== "POST") {
-            response.writeHead(405, {"Allow": "POST"})
+            response.writeHead(405, {"Allow": "POST, OPTIONS"})
             return response.end()
         }
         let message

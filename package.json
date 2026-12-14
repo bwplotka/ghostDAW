@@ -12,6 +12,8 @@
     "build": "turbo build --output-logs=full",
     "build-wasm": "npm run build:wasm -w @opendaw/studio-core-wasm",
     "dev:studio": "turbo run dev --filter=@opendaw/app-studio",
+    "dev:agent-relay": "npm run dev -w agent-relay",
+    "dev:ghost": "turbo run dev --filter=@opendaw/app-studio --filter=agent-relay",
     "dev:lab": "turbo run dev --filter=@opendaw/lab",
     "dev:manual": "turbo run dev --filter=@opendaw/manual",
     "dev:yjs-server": "turbo run dev --filter=yjs-server",

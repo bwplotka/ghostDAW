@@ -1,4 +1,4 @@
-import {Arrays, int, isDefined, isInstanceOf, Option, UUID} from "@opendaw/lib-std"
+import {Arrays, clamp, int, isDefined, isInstanceOf, Option, UUID} from "@opendaw/lib-std"
 import {ppqn, PPQN} from "@opendaw/lib-dsp"
 import {BoxEditing} from "@opendaw/lib-box"
 import {AudioUnitBox, NoteClipBox, NoteRegionBox, TrackBox} from "@opendaw/studio-boxes"
@@ -15,6 +15,23 @@ import {GhostEntry, GhostRegistry, ReplacedRegion} from "@/ghost/GhostRegistry"
 type DemoChord = {
     readonly barOffset: int
     readonly pitches: ReadonlyArray<int>
+}
+
+export type ProposedNote = {
+    readonly position: ppqn
+    readonly duration: ppqn
+    readonly pitch: int
+    readonly velocity?: number
+}
+
+export type ProposeNotesParams = {
+    readonly trackUuid?: UUID.Bytes
+    readonly position: ppqn
+    readonly duration: ppqn
+    readonly notes: ReadonlyArray<ProposedNote>
+    readonly name?: string
+    readonly hue?: int
+    readonly source?: string
 }
 
 const DemoProgression: ReadonlyArray<DemoChord> = [
@@ -259,16 +276,34 @@ export namespace GhostActions {
     export const rejectAll = (project: Project, registry: GhostRegistry): int =>
         reject(project, registry, registry.entries().map(entry => entry.uuid))
 
-    export const proposeDemoChords = (project: Project, registry: GhostRegistry,
-                                      startPosition?: ppqn): Option<NoteRegionBox> => {
-        const rawStart = startPosition ?? Math.max(0, Math.floor(project.engine.position.getValue() / PPQN.Bar) * PPQN.Bar)
-        const duration = PPQN.Bar * DemoProgression.length
+    export const resolveExplicitNoteTrack = (project: Project,
+                                             registry: GhostRegistry,
+                                             trackUuid: UUID.Bytes): Option<TrackBox> => {
+        const optBox = project.boxGraph.findBox(trackUuid)
+        if (optBox.isEmpty()) {return Option.None}
+        const box = optBox.unwrap()
+        if (!isInstanceOf(box, TrackBox) || box.type.getValue() !== TrackType.Notes) {return Option.None}
+        if (!isTemporaryTrack(registry, box)) {return Option.wrap(box)}
+        const trackAdapter = project.boxAdapters.adapterFor(box, TrackBoxAdapter)
+        const unitAdapter = project.boxAdapters.adapterFor(trackAdapter.audioUnit, AudioUnitBoxAdapter)
+        return firstNonTemporaryNoteTrack(unitAdapter, registry)
+    }
+
+    export const proposeNotes = (project: Project,
+                                 registry: GhostRegistry,
+                                 params: ProposeNotesParams): Option<NoteRegionBox> => {
+        const explicitTrack = isDefined(params.trackUuid)
+            ? resolveExplicitNoteTrack(project, registry, params.trackUuid)
+            : Option.None
+        if (isDefined(params.trackUuid) && explicitTrack.isEmpty()) {return Option.None}
+        const rawStart = Math.max(0, Math.round(params.position))
+        const duration = Math.max(PPQN.SemiQuaver, Math.round(params.duration))
         const created: { region: Option<NoteRegionBox>, entry: Option<GhostEntry> } = {
             region: Option.None,
             entry: Option.None
         }
         project.editing.modify(() => {
-            const primaryTrack = resolveTargetNoteTrack(project, registry)
+            const primaryTrack = explicitTrack.unwrapOrElse(() => resolveTargetNoteTrack(project, registry))
             const hasSpace = RegionOverlap.hasSpace(project.boxAdapters, primaryTrack, rawStart, rawStart + duration)
             const target: {
                 trackBox: TrackBox,
@@ -303,19 +338,16 @@ export namespace GhostActions {
                 trackBox: target.trackBox,
                 position: rawStart,
                 duration,
-                name: "Ghost Chords (Am-F-C-G)",
-                hue: 190
+                name: params.name ?? "Ghost Proposal",
+                hue: params.hue ?? 190
             })
-            DemoProgression.forEach(chord => {
-                const chordPosition = chord.barOffset * PPQN.Bar
-                chord.pitches.forEach(pitch => {
-                    project.api.createNoteEvent({
-                        owner: region,
-                        position: chordPosition,
-                        duration: PPQN.Bar - PPQN.SemiQuaver,
-                        pitch,
-                        velocity: 0.72
-                    })
+            params.notes.forEach(note => {
+                project.api.createNoteEvent({
+                    owner: region,
+                    position: Math.max(0, Math.round(note.position)),
+                    duration: Math.max(1, Math.round(note.duration)),
+                    pitch: clamp(Math.round(note.pitch), 0, 127),
+                    velocity: clamp(note.velocity ?? 0.8, 0.01, 1.0)
                 })
             })
             project.timelineBox.loopArea.from.setValue(rawStart)
@@ -327,7 +359,7 @@ export namespace GhostActions {
             created.entry = Option.wrap({
                 uuid: region.address.uuid,
                 kind: "region",
-                source: "demo",
+                source: params.source ?? "agent",
                 replaced: target.replaced,
                 targetTrack: target.targetTrack,
                 temporaryTrack: target.temporaryTrack
@@ -335,5 +367,28 @@ export namespace GhostActions {
         })
         created.entry.ifSome(entry => registry.register(entry))
         return created.region
+    }
+
+    export const proposeDemoChords = (project: Project, registry: GhostRegistry,
+                                      startPosition?: ppqn): Option<NoteRegionBox> => {
+        const position = startPosition ?? Math.max(0, Math.floor(project.engine.position.getValue() / PPQN.Bar) * PPQN.Bar)
+        const notes: Array<ProposedNote> = []
+        DemoProgression.forEach(chord => {
+            const chordPosition = chord.barOffset * PPQN.Bar
+            chord.pitches.forEach(pitch => notes.push({
+                position: chordPosition,
+                duration: PPQN.Bar - PPQN.SemiQuaver,
+                pitch,
+                velocity: 0.72
+            }))
+        })
+        return proposeNotes(project, registry, {
+            position,
+            duration: PPQN.Bar * DemoProgression.length,
+            notes,
+            name: "Ghost Chords (Am-F-C-G)",
+            hue: 190,
+            source: "demo"
+        })
     }
 }

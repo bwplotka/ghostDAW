@@ -212,4 +212,88 @@ describe("agent relay limits", () => {
         again.socket.close()
         await second.relay.close()
     })
+
+    it("answers CORS preflight and sets CORS headers for allowed origins and opt-in Chrome extensions", async () => {
+        const extOrigin = "chrome-extension://abcdefghijklmnopabcdefghijklmnop"
+        const badExtOrigin = "chrome-extension://not-valid-id"
+        const {relay: defaultRelay, port: defaultPort} = await startRelay()
+        const deniedByDefault = await fetch(`http://127.0.0.1:${defaultPort}/agent/mcp`, {
+            method: "OPTIONS",
+            headers: {Origin: extOrigin}
+        })
+        assert.equal(deniedByDefault.status, 204)
+        assert.equal(deniedByDefault.headers.get("access-control-allow-origin"), null)
+        await defaultRelay.close()
+
+        const {relay, port} = await startRelay({allowChromeExtensions: true})
+        const preflight = await fetch(`http://127.0.0.1:${port}/agent/mcp`, {
+            method: "OPTIONS",
+            headers: {Origin: extOrigin}
+        })
+        assert.equal(preflight.status, 204)
+        assert.equal(preflight.headers.get("access-control-allow-origin"), extOrigin)
+        assert.equal(preflight.headers.get("access-control-allow-methods"), "POST, OPTIONS")
+        assert.equal(
+            preflight.headers.get("access-control-allow-headers"),
+            "Authorization, Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id"
+        )
+        assert.equal(preflight.headers.get("vary"), "Origin")
+
+        const studioOrigin = "https://opendaw.studio"
+        const studioPreflight = await fetch(`http://127.0.0.1:${port}/agent/mcp`, {
+            method: "OPTIONS",
+            headers: {Origin: studioOrigin}
+        })
+        assert.equal(studioPreflight.status, 204)
+        assert.equal(studioPreflight.headers.get("access-control-allow-origin"), studioOrigin)
+
+        const malformed = await fetch(`http://127.0.0.1:${port}/agent/mcp`, {
+            method: "OPTIONS",
+            headers: {Origin: badExtOrigin}
+        })
+        assert.equal(malformed.status, 204)
+        assert.equal(malformed.headers.get("access-control-allow-origin"), null)
+
+        const blocked = await fetch(`http://127.0.0.1:${port}/agent/mcp`, {
+            method: "OPTIONS",
+            headers: {Origin: "https://evil.example"}
+        })
+        assert.equal(blocked.status, 204)
+        assert.equal(blocked.headers.get("access-control-allow-origin"), null)
+
+        const unauthorized = await fetch(`http://127.0.0.1:${port}/agent/mcp`, {
+            method: "POST",
+            headers: {Origin: extOrigin, "Content-Type": "application/json"},
+            body: JSON.stringify({jsonrpc: "2.0", id: 1, method: "ping"})
+        })
+        assert.equal(unauthorized.status, 401)
+        assert.equal(unauthorized.headers.get("access-control-allow-origin"), extOrigin)
+
+        const studio = await connectStudio(port)
+        await wait(50)
+        const postOk = await fetch(`http://127.0.0.1:${port}/agent/mcp`, {
+            method: "POST",
+            headers: {
+                Origin: extOrigin,
+                Authorization: `Bearer ${studio.token}`,
+                "Content-Type": "application/json",
+                "MCP-Protocol-Version": "2025-06-18"
+            },
+            body: JSON.stringify({jsonrpc: "2.0", id: 2, method: "ping"})
+        })
+        assert.equal(postOk.status, 200)
+        assert.equal(postOk.headers.get("access-control-allow-origin"), extOrigin)
+
+        const wrongMethod = await fetch(`http://127.0.0.1:${port}/agent/mcp`, {
+            method: "GET",
+            headers: {Origin: extOrigin, Authorization: `Bearer ${studio.token}`}
+        })
+        assert.equal(wrongMethod.status, 405)
+        assert.equal(wrongMethod.headers.get("allow"), "POST, OPTIONS")
+        assert.equal(wrongMethod.headers.get("access-control-allow-origin"), extOrigin)
+
+        await assert.rejects(connectStudio(port, {origin: extOrigin}), /403/)
+        studio.socket.close()
+        await relay.close()
+    })
 })
