@@ -316,16 +316,20 @@ export class AgentConnection {
                 project: null, editingDevice: null, editingRegion: null, selection: [], ghosts: [], playhead,
                 loop: {enabled: false, from: 0, to: 0}
             }),
-            some: ({userEditingManager, selection, timelineBox: {loopArea}}) => ({
-                project: this.#service.profile.meta.name,
-                editingDevice: userEditingManager.audioUnit.get().mapOr(describe, null),
-                editingRegion: userEditingManager.timeline.get().mapOr(describe, null),
-                selection: selection.selected().map(describe),
-                ghosts: this.#service.ghostService.registry.entries()
-                    .map(entry => ({type: entry.kind, uuid: UUID.toString(entry.uuid)})),
-                playhead,
-                loop: {enabled: loopArea.enabled.getValue(), from: loopArea.from.getValue(), to: loopArea.to.getValue()}
-            })
+            some: ({boxGraph, userEditingManager, selection, timelineBox: {loopArea}}) => {
+                const ghosts: Array<AgentObject> = []
+                this.#service.ghostService.registry.entries().forEach(entry =>
+                    boxGraph.findBox(entry.uuid).ifSome(box => ghosts.push(describe(box))))
+                return {
+                    project: this.#service.profile.meta.name,
+                    editingDevice: userEditingManager.audioUnit.get().mapOr(describe, null),
+                    editingRegion: userEditingManager.timeline.get().mapOr(describe, null),
+                    selection: selection.selected().map(describe),
+                    ghosts,
+                    playhead,
+                    loop: {enabled: loopArea.enabled.getValue(), from: loopArea.from.getValue(), to: loopArea.to.getValue()}
+                }
+            }
         })
     }
 }
