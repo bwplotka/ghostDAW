@@ -8,6 +8,7 @@ import {StudioService} from "@/service/StudioService"
 import {TracksManager} from "@/ui/timeline/tracks/audio-unit/TracksManager"
 import {Button} from "@/ui/components/Button"
 import {RegionsShortcuts} from "@/ui/shortcuts/RegionsShortcuts"
+import {ShortcutTooltip} from "@/ui/shortcuts/ShortcutTooltip"
 import {GhostSelectionActions} from "@/ghost/GhostSelectionActions"
 
 const className = Html.adoptStyleSheet(css, "GhostRegionOverlay")
@@ -32,7 +33,7 @@ export const GhostRegionOverlay = ({lifecycle, service, manager, range, scrollCo
                 appearance={{
                     framed: true,
                     color: Colors.green,
-                    tooltip: `Accept ghost (${RegionsShortcuts["ghost-accept"].shortcut.format().join("")})`
+                    tooltip: () => ShortcutTooltip.create("Accept ghost", RegionsShortcuts["ghost-accept"].shortcut).toString()
                 }}>
             {acceptLabel}
         </Button>
@@ -43,7 +44,7 @@ export const GhostRegionOverlay = ({lifecycle, service, manager, range, scrollCo
                 appearance={{
                     framed: true,
                     color: Colors.blue,
-                    tooltip: `Toggle A/B audition (${RegionsShortcuts["ghost-audition"].shortcut.format().join("")})`
+                    tooltip: () => ShortcutTooltip.create("Toggle A/B audition", RegionsShortcuts["ghost-audition"].shortcut).toString()
                 }}>
             <span>A/B</span>
         </Button>
@@ -54,7 +55,7 @@ export const GhostRegionOverlay = ({lifecycle, service, manager, range, scrollCo
                 appearance={{
                     framed: true,
                     color: Colors.red,
-                    tooltip: `Reject ghost (${RegionsShortcuts["ghost-reject"].shortcut.format().join("")})`
+                    tooltip: () => ShortcutTooltip.create("Reject ghost", RegionsShortcuts["ghost-reject"].shortcut).toString()
                 }}>
             {rejectLabel}
         </Button>
