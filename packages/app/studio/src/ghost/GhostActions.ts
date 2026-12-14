@@ -217,6 +217,39 @@ export namespace GhostActions {
         return true
     }
 
+    export const needsDeletedCleanup = (project: Project,
+                                        registry: GhostRegistry,
+                                        entries: ReadonlyArray<GhostEntry>): boolean => {
+        const excluded = entries.map(entry => entry.uuid)
+        return entries.some(entry => {
+            const hasMutedReplaced = entry.replaced.some(item => {
+                if (isReferencedByOtherGhost(registry, item.uuid, excluded)) {return false}
+                return project.boxGraph.findBox(item.uuid).mapOr(box =>
+                    isInstanceOf(box, NoteRegionBox) && box.mute.getValue() !== item.wasMuted, false)
+            })
+            if (hasMutedReplaced) {return true}
+            return entry.temporaryTrack.mapOr(trackUuid =>
+                project.boxGraph.findBox(trackUuid).mapOr(box => {
+                    if (!isInstanceOf(box, TrackBox)) {return false}
+                    if (!box.regions.pointerHub.isEmpty() || !box.clips.pointerHub.isEmpty()) {return false}
+                    const adapter = project.boxAdapters.adapterFor(box, TrackBoxAdapter)
+                    return adapter.audioUnit.tracks.pointerHub.incoming().length > 1
+                }, false), false)
+        })
+    }
+
+    export const cleanupDeletedEntries = (project: Project,
+                                          registry: GhostRegistry,
+                                          entries: ReadonlyArray<GhostEntry>): void => {
+        const excluded = entries.map(entry => entry.uuid)
+        const temporaryTracks: Array<UUID.Bytes> = []
+        entries.forEach(entry => {
+            restoreReplacedMuteState(project, registry, entry.replaced, excluded)
+            entry.temporaryTrack.ifSome(trackUuid => temporaryTracks.push(trackUuid))
+        })
+        deleteEmptyTemporaryTracks(project, temporaryTracks)
+    }
+
     export const acceptAll = (project: Project, registry: GhostRegistry): int =>
         accept(project, registry, registry.entries().map(entry => entry.uuid))
 

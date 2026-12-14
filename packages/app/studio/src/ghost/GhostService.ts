@@ -1,4 +1,4 @@
-import {Arrays, DefaultObservableValue, Option, Selection, Terminator} from "@opendaw/lib-std"
+import {Arrays, DefaultObservableValue, Option, Selection, Terminable, Terminator, UUID} from "@opendaw/lib-std"
 import {UpdateTask} from "@opendaw/lib-box"
 import {BoxIO} from "@opendaw/studio-boxes"
 import {AnyClipBoxAdapter, AnyRegionBoxAdapter} from "@opendaw/studio-adapters"
@@ -7,11 +7,12 @@ import {MenuItem, Project} from "@opendaw/studio-core"
 import {StudioService} from "@/service/StudioService"
 import {ProjectProfileService} from "@/service/ProjectProfileService"
 import {GhostActions} from "@/ghost/GhostActions"
-import {GhostRegistry} from "@/ghost/GhostRegistry"
+import {GhostEntry, GhostRegistry} from "@/ghost/GhostRegistry"
 
 export class GhostService {
     readonly #service: StudioService
     readonly #registry = new GhostRegistry()
+    readonly #known = UUID.newSet<GhostEntry>(entry => entry.uuid)
     readonly #autoGhostAgentEdits = new DefaultObservableValue<boolean>(true)
     readonly #projectLifecycle = new Terminator()
 
@@ -37,15 +38,68 @@ export class GhostService {
         projectProfileService.catchupAndSubscribe(optProfile => {
             this.#projectLifecycle.terminate()
             this.#registry.clear()
-            optProfile.ifSome(profile => {
-                const {boxGraph} = profile.project
-                this.#projectLifecycle.own(boxGraph.subscribeToAllUpdates({
-                    onUpdate: update => {
-                        if (update.type === "delete") {this.#registry.remove(update.uuid)}
-                    }
-                }))
-            })
+            this.#known.clear()
+            optProfile.ifSome(profile => this.#projectLifecycle.own(this.bindProject(profile.project)))
         })
+    }
+
+    bindProject(project: Project): Terminable {
+        const terminator = new Terminator()
+        const {boxGraph, editing} = project
+        const pendingCreates: Array<UUID.Bytes> = []
+        const pendingDeletes: Array<UUID.Bytes> = []
+        const pendingCleanup: Array<GhostEntry> = []
+        const flushCleanup = (): void => {
+            if (pendingCleanup.length === 0 || boxGraph.inTransaction()) {return}
+            const entries = pendingCleanup.splice(0)
+            if (GhostActions.needsDeletedCleanup(project, this.#registry, entries)) {
+                editing.append(() => GhostActions.cleanupDeletedEntries(project, this.#registry, entries))
+            }
+        }
+        const syncKnown = (): void => {
+            this.#registry.entries().forEach(entry => this.#known.add(entry, true))
+            this.#known.removeByPredicate(entry => !this.#registry.isGhost(entry.uuid) && boxGraph.findBox(entry.uuid).nonEmpty())
+        }
+        syncKnown()
+        terminator.ownAll(
+            this.#registry.subscribe(syncKnown),
+            boxGraph.subscribeToAllUpdates({
+                onUpdate: update => {
+                    if (update.type === "new") {
+                        pendingCreates.push(update.uuid)
+                    } else if (update.type === "delete") {
+                        pendingDeletes.push(update.uuid)
+                    }
+                }
+            }),
+            boxGraph.subscribeTransaction({
+                onBeginTransaction: () => {
+                    Arrays.clear(pendingCreates)
+                    Arrays.clear(pendingDeletes)
+                },
+                onEndTransaction: (rolledBack: boolean) => {
+                    const created = pendingCreates.splice(0)
+                    const deleted = pendingDeletes.splice(0)
+                    if (rolledBack) {return}
+                    deleted.forEach(uuid => {
+                        this.#registry.opt(uuid).ifSome(entry => {
+                            this.#known.add(entry, true)
+                            this.#registry.remove(uuid)
+                            pendingCleanup.push(entry)
+                        })
+                    })
+                    created.forEach(uuid => {
+                        if (this.#registry.isGhost(uuid)) {return}
+                        this.#known.opt(uuid).ifSome(entry => {
+                            if (boxGraph.findBox(uuid).nonEmpty()) {this.#registry.register(entry)}
+                        })
+                    })
+                    if (pendingCleanup.length > 0) {queueMicrotask(flushCleanup)}
+                }
+            }),
+            editing.subscribe(flushCleanup)
+        )
+        return terminator
     }
 
     registerFromAgentUpdates(updates: ReadonlyArray<UpdateTask<BoxIO.TypeMap>>): void {
