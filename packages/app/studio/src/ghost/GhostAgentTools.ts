@@ -27,11 +27,16 @@ const readString = (record: Record<string, unknown>, key: string): Option<string
     return typeof value === "string" ? Option.wrap(value) : Option.None
 }
 
+const MaxStartBar = 4096
+const MaxDurationBars = 256
+const MaxBeats = MaxDurationBars * 4
+const MaxNotes = 4096
+
 const parseUuid = (raw: string): Option<UUID.Bytes> =>
     UUID.validateString(raw) ? Option.wrap(UUID.parse(raw)) : Option.None
 
 const parseNotes = (raw: unknown): Option<ReadonlyArray<ProposedNote>> => {
-    if (!Array.isArray(raw) || raw.length === 0) {return Option.None}
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > MaxNotes) {return Option.None}
     const notes: Array<ProposedNote> = []
     for (const item of raw) {
         if (!isRecord(item)) {return Option.None}
@@ -39,14 +44,20 @@ const parseNotes = (raw: unknown): Option<ReadonlyArray<ProposedNote>> => {
         const durationBeats = readNumber(item, "durationBeats")
         const pitch = readNumber(item, "pitch")
         if (beat.isEmpty() || durationBeats.isEmpty() || pitch.isEmpty()) {return Option.None}
-        if (beat.unwrap() < 0 || durationBeats.unwrap() <= 0 || pitch.unwrap() < 0 || pitch.unwrap() > 127) {
+        if (beat.unwrap() < 0 || beat.unwrap() > MaxBeats
+            || durationBeats.unwrap() <= 0 || durationBeats.unwrap() > MaxBeats
+            || !Number.isInteger(pitch.unwrap()) || pitch.unwrap() < 0 || pitch.unwrap() > 127) {
             return Option.None
         }
+        const rawVelocity = Reflect.get(item, "velocity")
         const velocity = readNumber(item, "velocity")
+        if (isNotUndefined(rawVelocity) && (velocity.isEmpty() || velocity.unwrap() < 0.01 || velocity.unwrap() > 1.0)) {
+            return Option.None
+        }
         notes.push({
             position: Math.round(beat.unwrap() * PPQN.Quarter),
             duration: Math.max(1, Math.round(durationBeats.unwrap() * PPQN.Quarter)),
-            pitch: Math.round(pitch.unwrap()),
+            pitch: pitch.unwrap(),
             velocity: velocity.unwrapOrUndefined()
         })
     }
@@ -174,7 +185,7 @@ export namespace GhostAgentTools {
         if (name === "propose_notes") {
             const notes = parseNotes(Reflect.get(args, "notes"))
             if (notes.isEmpty()) {
-                return Option.wrap(fail("propose_notes requires a non-empty notes array with valid beat, durationBeats, and pitch (0-127)."))
+                return Option.wrap(fail(`propose_notes requires 1-${MaxNotes} notes with beat/durationBeats in [0, ${MaxBeats}], integer pitch in [0, 127], and optional velocity in [0.01, 1.0].`))
             }
             const rawStartBar = Reflect.get(args, "startBar")
             const optStartBar = readNumber(args, "startBar")
@@ -199,8 +210,8 @@ export namespace GhostAgentTools {
             const startBar = optStartBar.unwrapOrElse(() =>
                 Math.max(0, Math.floor(project.engine.position.getValue() / PPQN.Bar)))
             const durationBars = optDurationBars.unwrapOrElse(4)
-            if (startBar < 0 || durationBars <= 0) {
-                return Option.wrap(fail("startBar must be >= 0 and durationBars must be > 0."))
+            if (startBar < 0 || startBar > MaxStartBar || durationBars <= 0 || durationBars > MaxDurationBars) {
+                return Option.wrap(fail(`startBar must be in [0, ${MaxStartBar}] and durationBars must be in (0, ${MaxDurationBars}].`))
             }
             const trackUuid = rawTrackUuid.flatMap(parseUuid)
             if (rawTrackUuid.nonEmpty() && trackUuid.isEmpty()) {
