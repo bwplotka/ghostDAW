@@ -31,11 +31,11 @@ component
     filter: saturate(25%)
 
   &.ghost
-    outline: 1px dashed rgba(105, 225, 255, 0.9)
+    outline: 1px dashed color-mix(in srgb, var(--color-blue) 90%, transparent)
     outline-offset: -1px
 
     > div.content
-      background-color: rgba(105, 225, 255, 0.12)
+      background-color: color-mix(in srgb, var(--color-blue) 12%, transparent)
 
   &.waiting > div.content
     > div.progress
