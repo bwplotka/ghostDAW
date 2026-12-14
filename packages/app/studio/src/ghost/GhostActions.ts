@@ -48,20 +48,36 @@ export namespace GhostActions {
             })
     }
 
-    const resolveTargetNoteTrack = (project: Project): TrackBox => {
+    const isTemporaryTrack = (registry: GhostRegistry, trackBox: TrackBox): boolean =>
+        registry.entries().some(entry =>
+            entry.temporaryTrack.mapOr(uuid => UUID.equals(uuid, trackBox.address.uuid), false))
+
+    const firstNonTemporaryNoteTrack = (unitAdapter: AudioUnitBoxAdapter, registry: GhostRegistry): Option<TrackBox> => {
+        const match = unitAdapter.tracks.values()
+            .find(track => track.type === TrackType.Notes && !isTemporaryTrack(registry, track.box))
+        return isDefined(match) ? Option.wrap(match.box) : Option.None
+    }
+
+    const resolveTargetNoteTrack = (project: Project, registry: GhostRegistry): TrackBox => {
         const focusedTrack = project.trackFocus.track
-            .flatMap(track => track.type === TrackType.Notes ? Option.wrap(track.box) : Option.None)
-        if (focusedTrack.nonEmpty()) {return focusedTrack.unwrap()}
+            .flatMap(track => track.type === TrackType.Notes ? Option.wrap(track) : Option.None)
+        if (focusedTrack.nonEmpty()) {
+            const track = focusedTrack.unwrap()
+            if (!isTemporaryTrack(registry, track.box)) {return track.box}
+            const unitAdapter = project.boxAdapters.adapterFor(track.audioUnit, AudioUnitBoxAdapter)
+            const fallback = firstNonTemporaryNoteTrack(unitAdapter, registry)
+            if (fallback.nonEmpty()) {return fallback.unwrap()}
+        }
         const editingUnit = project.userEditingManager.audioUnit.get()
             .flatMap(vertex => isInstanceOf(vertex.box, AudioUnitBox) ? Option.wrap(vertex.box) : Option.None)
         if (editingUnit.nonEmpty()) {
             const unitAdapter = project.boxAdapters.adapterFor(editingUnit.unwrap(), AudioUnitBoxAdapter)
-            const unitNoteTrack = unitAdapter.tracks.values().find(track => track.type === TrackType.Notes)
-            if (isDefined(unitNoteTrack)) {return unitNoteTrack.box}
+            const unitNoteTrack = firstNonTemporaryNoteTrack(unitAdapter, registry)
+            if (unitNoteTrack.nonEmpty()) {return unitNoteTrack.unwrap()}
         }
         for (const unitAdapter of project.rootBoxAdapter.audioUnits.adapters()) {
-            const noteTrack = unitAdapter.tracks.values().find(track => track.type === TrackType.Notes)
-            if (isDefined(noteTrack)) {return noteTrack.box}
+            const noteTrack = firstNonTemporaryNoteTrack(unitAdapter, registry)
+            if (noteTrack.nonEmpty()) {return noteTrack.unwrap()}
         }
         return project.api.createInstrument(InstrumentFactories.Vaporisateur).trackBox
     }
@@ -216,7 +232,7 @@ export namespace GhostActions {
             entry: Option.None
         }
         project.editing.modify(() => {
-            const primaryTrack = resolveTargetNoteTrack(project)
+            const primaryTrack = resolveTargetNoteTrack(project, registry)
             const hasSpace = RegionOverlap.hasSpace(project.boxAdapters, primaryTrack, rawStart, rawStart + duration)
             const target: {
                 trackBox: TrackBox,
