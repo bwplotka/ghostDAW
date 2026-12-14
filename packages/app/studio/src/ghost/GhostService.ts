@@ -158,13 +158,14 @@ export class GhostService {
 
     installRegionShortcuts(shortcuts: ShortcutContext, project: Project): Terminable {
         const terminator = new Terminator()
+        const options = {preventDefault: false}
         terminator.ownAll(
             shortcuts.register(RegionsShortcuts["ghost-accept"].shortcut,
-                () => GhostSelectionActions.acceptSelected(project, this.#registry)),
+                () => GhostSelectionActions.acceptSelected(project, this.#registry), options),
             shortcuts.register(RegionsShortcuts["ghost-reject"].shortcut,
-                () => GhostSelectionActions.rejectSelected(project, this.#registry)),
+                () => GhostSelectionActions.rejectSelected(project, this.#registry), options),
             shortcuts.register(RegionsShortcuts["ghost-audition"].shortcut,
-                () => GhostSelectionActions.auditionSelected(project, this.#registry))
+                () => GhostSelectionActions.auditionSelected(project, this.#registry), options)
         )
         return terminator
     }
