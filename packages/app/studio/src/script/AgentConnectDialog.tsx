@@ -11,6 +11,7 @@ import {openManual} from "@/ui/manuals"
 import {RadioGroup} from "@/ui/components/RadioGroup"
 import {Surface} from "@/ui/surface/Surface"
 import {AgentConnection, AgentRelayMode} from "@/script/AgentConnection"
+import {GhostAgentTools} from "@/ghost/GhostAgentTools"
 
 const className = Html.adoptStyleSheet(css, "AgentConnectDialog")
 
@@ -73,7 +74,7 @@ export namespace AgentConnectDialog {
             }
             connection.renew()
         }
-        const copyServerCommand = async (origin: Element) => {
+        const copyServerCommand = async (origin: Element, asJson: boolean = false) => {
             if (connection.token.isEmpty()) {
                 ensureServer()
                 if (!await awaitToken()) {
@@ -83,7 +84,9 @@ export namespace AgentConnectDialog {
             }
             await connection.token.match({
                 none: () => Promise.resolve(),
-                some: ({token}) => copy(serverCommand(token), origin)
+                some: ({token}) => copy(asJson
+                    ? GhostAgentTools.mcpConfigJson(AgentConnection.ServerMcpUrl, token)
+                    : serverCommand(token), origin)
             })
         }
         const localField: HTMLInputElement = (
@@ -99,6 +102,11 @@ export namespace AgentConnectDialog {
                             onClick={() => copyServerCommand(expiry).finally()}
                             appearance={{framed: true, tooltip: "Contains your personal token, keep it private"}}>
                         <span>Copy Command</span>
+                    </Button>
+                    <Button lifecycle={lifecycle}
+                            onClick={() => copyServerCommand(expiry, true).finally()}
+                            appearance={{framed: true, tooltip: "Copy standard MCP server JSON for Antigravity, Cursor, or Chrome sidebar agents"}}>
+                        <span>Copy MCP JSON</span>
                     </Button>
                     <Button lifecycle={lifecycle} disabled={noRenew} onClick={() => renewToken(expiry).finally()}
                             appearance={{framed: true, tooltip: "Replace the token, the old command stops working"}}>

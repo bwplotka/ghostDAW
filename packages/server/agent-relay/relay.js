@@ -140,8 +140,20 @@ export const createRelay = ({
                 throw {code: -32601, message: `Unknown method ${method}`}
         }
     }
-    const respond = (response, status, body) => {
-        response.writeHead(status, {"Content-Type": "application/json"})
+    const isAllowedCorsOrigin = origin =>
+        typeof origin === "string" && (origins.includes(origin) || origin.startsWith("chrome-extension://"))
+    const corsHeaders = request => {
+        const origin = request.headers["origin"]
+        if (!isAllowedCorsOrigin(origin)) {return {}}
+        return {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Methods": "POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Authorization, Content-Type",
+            "Vary": "Origin"
+        }
+    }
+    const respond = (response, status, body, extraHeaders = {}) => {
+        response.writeHead(status, {"Content-Type": "application/json", ...extraHeaders})
         response.end(body === undefined ? "" : JSON.stringify(body))
     }
     const readBody = request => new Promise((resolve, reject) => {
@@ -162,17 +174,22 @@ export const createRelay = ({
         request.on("error", reject)
     })
     const handleMcp = async (request, response) => {
+        const cors = corsHeaders(request)
+        if (request.method === "OPTIONS") {
+            response.writeHead(204, cors)
+            return response.end()
+        }
         const client = clientOf(request)
-        if (limiter.isBlocked(client)) {return respond(response, 429, {error: "Too many failed attempts"})}
+        if (limiter.isBlocked(client)) {return respond(response, 429, {error: "Too many failed attempts"}, cors)}
         const header = request.headers["authorization"]
         const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7).trim() : null
         const hash = tokens.resolve(token)
         if (hash === null) {
             limiter.fail(client)
-            return respond(response, 401, {error: "Unknown or expired token"})
+            return respond(response, 401, {error: "Unknown or expired token"}, cors)
         }
         if (request.method !== "POST") {
-            response.writeHead(405, {"Allow": "POST"})
+            response.writeHead(405, {"Allow": "POST", ...cors})
             return response.end()
         }
         let message
@@ -180,17 +197,17 @@ export const createRelay = ({
             message = JSON.parse(await readBody(request))
         } catch (error) {
             return error.message === "too large"
-                ? respond(response, 413, {error: "Request too large"})
-                : respond(response, 400, {jsonrpc: "2.0", id: null, error: {code: -32700, message: "Parse error"}})
+                ? respond(response, 413, {error: "Request too large"}, cors)
+                : respond(response, 400, {jsonrpc: "2.0", id: null, error: {code: -32700, message: "Parse error"}}, cors)
         }
         if (message === null || typeof message !== "object" || Array.isArray(message)) {
-            return respond(response, 400, {jsonrpc: "2.0", id: null, error: {code: -32600, message: "Invalid request"}})
+            return respond(response, 400, {jsonrpc: "2.0", id: null, error: {code: -32600, message: "Invalid request"}}, cors)
         }
-        if (message.id === undefined) {return respond(response, 202)}
+        if (message.id === undefined) {return respond(response, 202, undefined, cors)}
         try {
-            respond(response, 200, {jsonrpc: "2.0", id: message.id, result: await handleRpc(hash, message)})
+            respond(response, 200, {jsonrpc: "2.0", id: message.id, result: await handleRpc(hash, message)}, cors)
         } catch (error) {
-            respond(response, 200, {jsonrpc: "2.0", id: message.id, error: {code: error.code ?? -32603, message: String(error.message ?? error)}})
+            respond(response, 200, {jsonrpc: "2.0", id: message.id, error: {code: error.code ?? -32603, message: String(error.message ?? error)}}, cors)
         }
     }
     const server = http.createServer((request, response) => {

@@ -212,4 +212,22 @@ describe("agent relay limits", () => {
         again.socket.close()
         await second.relay.close()
     })
+
+    it("answers CORS preflight for Chrome extensions and allowed origins without auth", async () => {
+        const {relay, port} = await startRelay()
+        const extOrigin = "chrome-extension://abcdefghijklmnop"
+        const preflight = await fetch(`http://127.0.0.1:${port}/agent/mcp`, {
+            method: "OPTIONS",
+            headers: {Origin: extOrigin}
+        })
+        assert.equal(preflight.status, 204)
+        assert.equal(preflight.headers.get("access-control-allow-origin"), extOrigin)
+        const blocked = await fetch(`http://127.0.0.1:${port}/agent/mcp`, {
+            method: "OPTIONS",
+            headers: {Origin: "https://evil.example"}
+        })
+        assert.equal(blocked.status, 204)
+        assert.equal(blocked.headers.get("access-control-allow-origin"), null)
+        await relay.close()
+    })
 })

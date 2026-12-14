@@ -22,6 +22,7 @@ import {StudioScriptHost} from "@/script/StudioScriptHost"
 import {AgentTask} from "@/script/AgentTask"
 import {AgentTaskDialog} from "@/script/AgentTaskDialog"
 import {AgentTexts} from "@/script/AgentTexts"
+import {GhostAgentTools} from "@/ghost/GhostAgentTools"
 
 export type AgentConnectionState = "off" | "waiting" | "connected"
 
@@ -233,8 +234,15 @@ export class AgentConnection {
             case "end_task":
                 this.#endTask()
                 return ok("ok")
-            default:
+            default: {
+                const ghostResult = GhostAgentTools.callTool(
+                    this.#service.optProject, this.#service.ghostService.registry, name, args)
+                if (ghostResult.nonEmpty()) {
+                    this.#countCall()
+                    return ghostResult.unwrap()
+                }
                 return failure(`Unknown tool ${name}`)
+            }
         }
     }
 
