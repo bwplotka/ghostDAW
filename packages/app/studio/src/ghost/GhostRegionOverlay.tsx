@@ -1,5 +1,5 @@
 import css from "./GhostRegionOverlay.sass?inline"
-import {isDefined, Lifecycle} from "@opendaw/lib-std"
+import {isDefined, Lifecycle, Terminator} from "@opendaw/lib-std"
 import {createElement} from "@opendaw/lib-jsx"
 import {deferNextFrame, Events, Html} from "@opendaw/lib-dom"
 import {Colors} from "@opendaw/studio-enums"
@@ -115,17 +115,34 @@ export const GhostRegionOverlay = ({lifecycle, service, manager, range, scrollCo
         bar.style.setProperty("--ghost-y", `${y}px`)
     }
     const {request} = lifecycle.own(deferNextFrame(update))
+    const selectedSubscriptions = lifecycle.own(new Terminator())
+    const syncSelectedSubscriptions = (): void => {
+        selectedSubscriptions.terminate()
+        regionSelection.selected()
+            .filter(region => registry.isGhost(region.uuid))
+            .forEach(region => selectedSubscriptions.own(region.subscribeChange(request)))
+        request()
+    }
     const layoutObserver = new MutationObserver(request)
-    layoutObserver.observe(scrollContainer, {childList: true, subtree: true, attributes: true, attributeFilter: ["class"]})
+    layoutObserver.observe(scrollContainer, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["class", "style"]
+    })
     lifecycle.ownAll(
         Events.subscribe(bar, "pointerdown", event => event.stopPropagation()),
-        regionSelection.catchupAndSubscribe({onSelected: request, onDeselected: request}),
-        registry.subscribe(request),
+        regionSelection.catchupAndSubscribe({
+            onSelected: syncSelectedSubscriptions,
+            onDeselected: syncSelectedSubscriptions
+        }),
+        registry.subscribe(syncSelectedSubscriptions),
         range.subscribe(request),
         Events.subscribe(scrollContainer, "scroll", request),
         Html.watchResize(container, request),
         {terminate: () => layoutObserver.disconnect()}
     )
+    syncSelectedSubscriptions()
     update()
     return container
 }
