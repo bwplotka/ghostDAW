@@ -26,16 +26,28 @@ const DemoProgression: ReadonlyArray<DemoChord> = [
 ]
 
 export namespace GhostActions {
-    const deleteTemporaryTrackIfEmpty = (project: Project, optTrackUuid: Option<UUID.Bytes>): void => {
-        optTrackUuid.ifSome(trackUuid => {
+    const deleteEmptyTemporaryTracks = (project: Project, trackUuids: ReadonlyArray<UUID.Bytes>): void => {
+        const seen = UUID.newSet<UUID.Bytes>(uuid => uuid)
+        const candidates: Array<{ readonly adapter: TrackBoxAdapter, readonly unitAdapter: AudioUnitBoxAdapter }> = []
+        trackUuids.forEach(trackUuid => {
+            if (seen.hasKey(trackUuid)) {return}
+            seen.add(trackUuid)
             project.boxGraph.findBox(trackUuid).ifSome(box => {
                 if (!isInstanceOf(box, TrackBox)) {return}
                 if (!box.regions.pointerHub.isEmpty() || !box.clips.pointerHub.isEmpty()) {return}
-                const trackAdapter = project.boxAdapters.adapterFor(box, TrackBoxAdapter)
-                const audioUnitAdapter = project.boxAdapters.adapterFor(trackAdapter.audioUnit, AudioUnitBoxAdapter)
-                if (audioUnitAdapter.tracks.values().length > 1) {audioUnitAdapter.deleteTrack(trackAdapter)}
+                const adapter = project.boxAdapters.adapterFor(box, TrackBoxAdapter)
+                const unitAdapter = project.boxAdapters.adapterFor(adapter.audioUnit, AudioUnitBoxAdapter)
+                candidates.push({adapter, unitAdapter})
             })
         })
+        candidates
+            .toSorted((left, right) => right.adapter.indexField.getValue() - left.adapter.indexField.getValue())
+            .forEach(({adapter, unitAdapter}) => {
+                if (!adapter.box.isAttached()) {return}
+                if (adapter.audioUnit.tracks.pointerHub.incoming().length > 1) {
+                    unitAdapter.deleteTrack(adapter)
+                }
+            })
     }
 
     const resolveTargetNoteTrack = (project: Project): TrackBox => {
@@ -125,7 +137,7 @@ export namespace GhostActions {
                                     })
                                 })
                             }
-                            deleteTemporaryTrackIfEmpty(project, entry.temporaryTrack)
+                            entry.temporaryTrack.ifSome(tempUuid => deleteEmptyTemporaryTracks(project, [tempUuid]))
                         }
                     } else if (isInstanceOf(box, NoteClipBox)) {
                         box.mute.setValue(false)
@@ -145,13 +157,15 @@ export namespace GhostActions {
         if (entries.length === 0) {return 0}
         const batchUuids = entries.map(entry => entry.uuid)
         project.editing.modify(() => {
+            const temporaryTracks: Array<UUID.Bytes> = []
             entries.forEach(entry => {
                 project.boxGraph.findBox(entry.uuid).ifSome(box => {
                     if (isInstanceOf(box, NoteRegionBox) || isInstanceOf(box, NoteClipBox)) {box.delete()}
                 })
                 restoreReplacedMuteState(project, registry, entry.replaced, batchUuids)
-                deleteTemporaryTrackIfEmpty(project, entry.temporaryTrack)
+                entry.temporaryTrack.ifSome(trackUuid => temporaryTracks.push(trackUuid))
             })
+            deleteEmptyTemporaryTracks(project, temporaryTracks)
         })
         entries.forEach(entry => registry.remove(entry.uuid))
         return entries.length
