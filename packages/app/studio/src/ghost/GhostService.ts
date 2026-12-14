@@ -153,11 +153,7 @@ export class GhostService {
         ))
     }
 
-    menuItemsForRegions(project: Project, selection: Selection<AnyRegionBoxAdapter>): ReadonlyArray<MenuItem> {
-        const ghostUuids = selection.selected()
-            .filter(region => this.#registry.isGhost(region.uuid))
-            .map(region => region.uuid)
-        if (ghostUuids.length === 0) {return Arrays.empty()}
+    #acceptRejectItems(project: Project, ghostUuids: ReadonlyArray<UUID.Bytes>): ReadonlyArray<MenuItem> {
         const single = ghostUuids.length === 1
         return [
             MenuItem.default({
@@ -166,11 +162,21 @@ export class GhostService {
             }).setTriggerProcedure(() => GhostActions.accept(project, this.#registry, ghostUuids)),
             MenuItem.default({
                 label: single ? "Reject Ghost" : `Reject ${ghostUuids.length} Ghosts`
-            }).setTriggerProcedure(() => GhostActions.reject(project, this.#registry, ghostUuids)),
-            MenuItem.default({
-                label: "Toggle Ghost Audition (A/B)",
-                hidden: !single
-            }).setTriggerProcedure(() => GhostActions.toggleAudition(project, this.#registry, ghostUuids[0]))
+            }).setTriggerProcedure(() => GhostActions.reject(project, this.#registry, ghostUuids))
+        ]
+    }
+
+    menuItemsForRegions(project: Project, selection: Selection<AnyRegionBoxAdapter>): ReadonlyArray<MenuItem> {
+        const ghostUuids = selection.selected()
+            .filter(region => this.#registry.isGhost(region.uuid))
+            .map(region => region.uuid)
+        if (ghostUuids.length === 0) {return Arrays.empty()}
+        const items = this.#acceptRejectItems(project, ghostUuids)
+        if (ghostUuids.length !== 1) {return items}
+        return [
+            ...items,
+            MenuItem.default({label: "Toggle Ghost Audition (A/B)"})
+                .setTriggerProcedure(() => GhostActions.toggleAudition(project, this.#registry, ghostUuids[0]))
         ]
     }
 
@@ -179,19 +185,6 @@ export class GhostService {
             .filter(clip => this.#registry.isGhost(clip.uuid))
             .map(clip => clip.uuid)
         if (ghostUuids.length === 0) {return Arrays.empty()}
-        const single = ghostUuids.length === 1
-        return [
-            MenuItem.default({
-                label: single ? "Accept Ghost" : `Accept ${ghostUuids.length} Ghosts`,
-                separatorBefore: true
-            }).setTriggerProcedure(() => GhostActions.accept(project, this.#registry, ghostUuids)),
-            MenuItem.default({
-                label: single ? "Reject Ghost" : `Reject ${ghostUuids.length} Ghosts`
-            }).setTriggerProcedure(() => GhostActions.reject(project, this.#registry, ghostUuids)),
-            MenuItem.default({
-                label: "Toggle Ghost Audition (A/B)",
-                hidden: !single
-            }).setTriggerProcedure(() => GhostActions.toggleAudition(project, this.#registry, ghostUuids[0]))
-        ]
+        return this.#acceptRejectItems(project, ghostUuids)
     }
 }
