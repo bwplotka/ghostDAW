@@ -43,6 +43,7 @@ export namespace StudioScriptHost {
                             return
                         }
                         project.editing.modify(() => applyUpdateTasks(project.boxGraph, updates))
+                        service.ghostService.registerFromAgentUpdates(updates)
                         RouteLocation.get().navigateTo("/create")
                     }
                 }),

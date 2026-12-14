@@ -16,19 +16,21 @@ import {ppqn} from "@opendaw/lib-dsp"
 import {Events, Html} from "@opendaw/lib-dom"
 import {CanvasPainter, Project} from "@opendaw/studio-core"
 import {TimelineLabels} from "@/ui/timeline/TimelineLabels"
+import {GhostRegistry} from "@/ghost/GhostRegistry"
 
 const className = Html.adoptStyleSheet(css, "Clip")
 
 type Construct = {
     lifecycle: Lifecycle
     project: Project
+    ghostRegistry: GhostRegistry
     adapter: AnyClipBoxAdapter
     gridColumn: string
 }
 
 export enum ClipState {Idle, Waiting, Playing}
 
-export const Clip = ({lifecycle, project, adapter, gridColumn}: Construct) => {
+export const Clip = ({lifecycle, project, ghostRegistry, adapter, gridColumn}: Construct) => {
     const {engine, userEditingManager} = project
     const canvas: HTMLCanvasElement = (<canvas/>)
     const progress: HTMLElement = (<div className="progress"/>)
@@ -54,6 +56,7 @@ export const Clip = ({lifecycle, project, adapter, gridColumn}: Construct) => {
     element.classList.toggle("selected", adapter.isSelected)
     element.classList.toggle("mirrored", adapter.isMirrowed)
     element.classList.toggle("muted", adapter.box.mute.getValue())
+    element.classList.toggle("ghost", ghostRegistry.isGhost(adapter.uuid))
     label.textContent = TimelineLabels.forClip(adapter)
     const timelineEditing = userEditingManager.timeline
     lifecycle.ownAll(
@@ -81,6 +84,7 @@ export const Clip = ({lifecycle, project, adapter, gridColumn}: Construct) => {
             painter.requestUpdate()
         }),
         adapter.catchupAndSubscribeSelected(owner => element.classList.toggle("selected", owner.getValue())),
+        ghostRegistry.subscribe(() => element.classList.toggle("ghost", ghostRegistry.isGhost(adapter.uuid))),
         adapter.trackBoxAdapter.unwrap("trackBoxAdapter").enabled.catchupAndSubscribe(owner =>
             element.classList.toggle("muted", adapter.box.mute.getValue() || !owner.getValue()))
     )

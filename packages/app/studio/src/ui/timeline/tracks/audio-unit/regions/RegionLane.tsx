@@ -52,6 +52,7 @@ export const RegionLane = ({lifecycle, trackManager, range, adapter}: Construct)
         range.subscribe(requestUpdate),
         adapter.regions.subscribeChanges(requestUpdate),
         adapter.enabled.subscribe(requestUpdate),
+        trackManager.service.ghostService.registry.subscribe(requestUpdate),
         trackManager.service.project.timelineBoxAdapter.signatureTrack.subscribe(requestUpdate),
         trackFocus.track.catchupAndSubscribe(owner =>
             element.classList.toggle("focused", owner.contains(adapter))),

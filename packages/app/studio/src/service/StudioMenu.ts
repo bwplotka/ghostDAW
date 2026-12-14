@@ -117,6 +117,7 @@ export const populateStudioMenu = (service: StudioService) => {
                             .setTriggerProcedure(() => AgentConnectDialog.show(service.agentConnection))
                         : MenuItem.default({label: "Disconnect Agent", icon: IconSymbol.Robot})
                             .setTriggerProcedure(() => service.agentConnection.disconnect()),
+                    service.ghostService.studioMenuItem(),
                     MenuItem.default({
                         label: "Show MIDI-Keyboard",
                         icon: IconSymbol.Piano,

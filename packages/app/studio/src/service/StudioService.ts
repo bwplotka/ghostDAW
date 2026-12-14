@@ -100,6 +100,7 @@ import {ChatService} from "@/chat/ChatService"
 import {CallService} from "@/call/CallService"
 import {FollowService} from "@/follow/FollowService"
 import {AgentConnection} from "@/script/AgentConnection"
+import {GhostService} from "@/ghost/GhostService"
 import {StudioAssetCache} from "@/storage/StudioAssetCache"
 
 /**
@@ -155,6 +156,7 @@ export class StudioService implements ProjectEnv {
     readonly engineErrors = new Notifier<Event>()
     readonly presets = new PresetService(this)
     readonly agentConnection = new AgentConnection(this)
+    readonly ghostService = new GhostService(this)
     readonly materialAnalyzer = new AudioMaterialAnalyzer(STRETCH_WASM_URL)
     readonly screenRecorder: ScreenRecorder
 
@@ -215,6 +217,7 @@ export class StudioService implements ProjectEnv {
             sampleService: this.#sampleService, sampleManager: this.sampleManager,
             soundfontService: this.#soundfontService, soundfontManager: this.soundfontManager
         })
+        this.ghostService.bind(this.#projectProfileService)
 
         this.#navigation = new StudioNavigation(this.layout.screen, this.#projectProfileService)
         this.#listenProject()

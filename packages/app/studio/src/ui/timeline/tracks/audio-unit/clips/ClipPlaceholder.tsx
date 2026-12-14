@@ -3,15 +3,17 @@ import {createElement, Group, replaceChildren} from "@opendaw/lib-jsx"
 import {AnyClipBoxAdapter} from "@opendaw/studio-adapters"
 import {Clip} from "@/ui/timeline/tracks/audio-unit/clips/Clip.tsx"
 import {Project} from "@opendaw/studio-core"
+import {GhostRegistry} from "@/ghost/GhostRegistry"
 
 type Construct = {
     lifecycle: Lifecycle
     project: Project
+    ghostRegistry: GhostRegistry
     adapter: DefaultObservableValue<Nullable<AnyClipBoxAdapter>>
     gridColumn: string
 }
 
-export const ClipPlaceholder = ({lifecycle, project, adapter, gridColumn}: Construct) => {
+export const ClipPlaceholder = ({lifecycle, project, ghostRegistry, adapter, gridColumn}: Construct) => {
     const element: HTMLElement = <Group/>
     const terminator = lifecycle.own(new Terminator())
     lifecycle.own(
@@ -22,6 +24,7 @@ export const ClipPlaceholder = ({lifecycle, project, adapter, gridColumn}: Const
                 replaceChildren(element,
                     <Clip lifecycle={terminator}
                           project={project}
+                          ghostRegistry={ghostRegistry}
                           adapter={adapter}
                           gridColumn={gridColumn}/>
                 )

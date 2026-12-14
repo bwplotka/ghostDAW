@@ -19,6 +19,7 @@ import {RegionLabel} from "@/ui/timeline/RegionLabel"
 import {TimelineLabels} from "@/ui/timeline/TimelineLabels"
 import {AudioFadeAnchors} from "@/ui/timeline/tracks/audio-unit/regions/AudioFadeAnchors.ts"
 import {AudioFadeHandles} from "@/ui/timeline/tracks/audio-unit/regions/AudioFadeHandles.ts"
+import {GhostRenderer} from "@/ghost/GhostRenderer"
 
 export namespace RegionRenderer {
     let audioRenderStrategy: AudioRenderer.Strategy = AudioRenderer.DefaultStrategy
@@ -165,6 +166,9 @@ export namespace RegionRenderer {
                     context.fillRect(x0Int, labelHeight, dpr, height - labelHeight)
                     context.fillRect(x1Int - dpr, labelHeight, dpr, height - labelHeight)
                     context.fillRect(x0Int, height - dpr, xnInt, dpr)
+                }
+                if (tracks.service.ghostService.registry.isGhost(region.uuid)) {
+                    GhostRenderer.paintOverlay(context, x0Int, xnInt, labelHeight, height, dpr, region.mute || trackDisabled)
                 }
             }
         }

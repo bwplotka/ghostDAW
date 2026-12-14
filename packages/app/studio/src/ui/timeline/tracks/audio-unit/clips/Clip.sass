@@ -30,6 +30,13 @@ component
   &.muted
     filter: saturate(25%)
 
+  &.ghost
+    outline: 1px dashed rgba(105, 225, 255, 0.9)
+    outline-offset: -1px
+
+    > div.content
+      background-color: rgba(105, 225, 255, 0.12)
+
   &.waiting > div.content
     > div.progress
       border: 1px hsl(var(--hue), 50%, 60%) dashed

@@ -42,6 +42,7 @@ type AgentContext = {
     readonly editingDevice: Nullable<AgentObject>
     readonly editingRegion: Nullable<AgentObject>
     readonly selection: ReadonlyArray<AgentObject>
+    readonly ghosts: ReadonlyArray<AgentObject>
     readonly playhead: ppqn
     readonly loop: { readonly enabled: boolean, readonly from: ppqn, readonly to: ppqn }
 }
@@ -308,7 +309,7 @@ export class AgentConnection {
         const playhead = this.#service.engine.position.getValue()
         return this.#service.optProject.match<AgentContext>({
             none: () => ({
-                project: null, editingDevice: null, editingRegion: null, selection: [], playhead,
+                project: null, editingDevice: null, editingRegion: null, selection: [], ghosts: [], playhead,
                 loop: {enabled: false, from: 0, to: 0}
             }),
             some: ({userEditingManager, selection, timelineBox: {loopArea}}) => ({
@@ -316,6 +317,8 @@ export class AgentConnection {
                 editingDevice: userEditingManager.audioUnit.get().mapOr(describe, null),
                 editingRegion: userEditingManager.timeline.get().mapOr(describe, null),
                 selection: selection.selected().map(describe),
+                ghosts: this.#service.ghostService.registry.entries()
+                    .map(entry => ({type: entry.kind, uuid: UUID.toString(entry.uuid)})),
                 playhead,
                 loop: {enabled: loopArea.enabled.getValue(), from: loopArea.from.getValue(), to: loopArea.to.getValue()}
             })
