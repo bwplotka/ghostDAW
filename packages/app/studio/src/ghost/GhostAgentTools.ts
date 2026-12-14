@@ -1,4 +1,4 @@
-import {isInstanceOf, isNotNull, Option, UUID} from "@opendaw/lib-std"
+import {isInstanceOf, isNotNull, isNotUndefined, Option, UUID} from "@opendaw/lib-std"
 import {PPQN} from "@opendaw/lib-dsp"
 import {NoteClipBox, NoteRegionBox} from "@opendaw/studio-boxes"
 import {Project} from "@opendaw/studio-core"
@@ -176,13 +176,32 @@ export namespace GhostAgentTools {
             if (notes.isEmpty()) {
                 return Option.wrap(fail("propose_notes requires a non-empty notes array with valid beat, durationBeats, and pitch (0-127)."))
             }
-            const startBar = readNumber(args, "startBar").unwrapOrElse(() =>
+            const rawStartBar = Reflect.get(args, "startBar")
+            const optStartBar = readNumber(args, "startBar")
+            if (isNotUndefined(rawStartBar) && optStartBar.isEmpty()) {
+                return Option.wrap(fail("startBar must be a finite number."))
+            }
+            const rawDurationBars = Reflect.get(args, "durationBars")
+            const optDurationBars = readNumber(args, "durationBars")
+            if (isNotUndefined(rawDurationBars) && optDurationBars.isEmpty()) {
+                return Option.wrap(fail("durationBars must be a finite number."))
+            }
+            const rawTrackUuidArg = Reflect.get(args, "trackUuid")
+            const rawTrackUuid = readString(args, "trackUuid")
+            if (isNotUndefined(rawTrackUuidArg) && rawTrackUuid.isEmpty()) {
+                return Option.wrap(fail("trackUuid must be a UUID string."))
+            }
+            const rawNameArg = Reflect.get(args, "name")
+            const optName = readString(args, "name")
+            if (isNotUndefined(rawNameArg) && optName.isEmpty()) {
+                return Option.wrap(fail("name must be a string."))
+            }
+            const startBar = optStartBar.unwrapOrElse(() =>
                 Math.max(0, Math.floor(project.engine.position.getValue() / PPQN.Bar)))
-            const durationBars = readNumber(args, "durationBars").unwrapOrElse(4)
+            const durationBars = optDurationBars.unwrapOrElse(4)
             if (startBar < 0 || durationBars <= 0) {
                 return Option.wrap(fail("startBar must be >= 0 and durationBars must be > 0."))
             }
-            const rawTrackUuid = readString(args, "trackUuid")
             const trackUuid = rawTrackUuid.flatMap(parseUuid)
             if (rawTrackUuid.nonEmpty() && trackUuid.isEmpty()) {
                 return Option.wrap(fail(`Invalid trackUuid: ${rawTrackUuid.unwrap()}`))
@@ -192,7 +211,7 @@ export namespace GhostAgentTools {
                 position: Math.round(startBar * PPQN.Bar),
                 duration: Math.round(durationBars * PPQN.Bar),
                 notes: notes.unwrap(),
-                name: readString(args, "name").unwrapOrElse("Ghost Proposal"),
+                name: optName.unwrapOrElse("Ghost Proposal"),
                 source: "agent"
             })
             if (proposed.isEmpty()) {return Option.wrap(fail("Could not create ghost note region."))}
@@ -211,7 +230,11 @@ export namespace GhostAgentTools {
         }
         const action = readString(args, "action")
         if (action.isEmpty()) {return Option.wrap(fail("resolve_ghost requires action: accept, reject, or audition."))}
+        const rawUuidArg = Reflect.get(args, "uuid")
         const rawUuid = readString(args, "uuid")
+        if (isNotUndefined(rawUuidArg) && rawUuid.isEmpty()) {
+            return Option.wrap(fail("uuid must be a UUID string."))
+        }
         const parsedUuid = rawUuid.flatMap(parseUuid)
         if (rawUuid.nonEmpty() && parsedUuid.isEmpty()) {
             return Option.wrap(fail(`Invalid uuid: ${rawUuid.unwrap()}`))
