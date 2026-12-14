@@ -151,7 +151,7 @@ export const createRelay = ({
         return {
             "Access-Control-Allow-Origin": origin,
             "Access-Control-Allow-Methods": "POST, OPTIONS",
-            "Access-Control-Allow-Headers": "Authorization, Content-Type",
+            "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id",
             "Vary": "Origin"
         }
     }
@@ -192,7 +192,7 @@ export const createRelay = ({
             return respond(response, 401, {error: "Unknown or expired token"}, cors)
         }
         if (request.method !== "POST") {
-            response.writeHead(405, {"Allow": "POST", ...cors})
+            response.writeHead(405, {"Allow": "POST, OPTIONS", ...cors})
             return response.end()
         }
         let message
