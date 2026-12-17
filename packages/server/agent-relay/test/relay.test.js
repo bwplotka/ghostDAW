@@ -11,11 +11,12 @@ const Tools = [{name: "run_script", description: "Runs a script", inputSchema: {
 const wait = millis => new Promise(resolve => setTimeout(resolve, millis))
 
 // A fake studio: says hello, publishes its tools and answers every call with its name and the code
-const connectStudio = (port, {token, name = "studio", origin = Origin, answer = true} = {}) => new Promise((resolve, reject) => {
-    const socket = new WebSocket(`ws://127.0.0.1:${port}/agent/studio`, {origin})
-    const studio = {socket, token, closed: null, calls: []}
+const connectStudio = (port, {token, name = "studio", origin = Origin, answer = true, autoPong = true} = {}) => new Promise((resolve, reject) => {
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/agent/studio`, {origin, autoPong})
+    const studio = {socket, token, closed: null, calls: [], pings: 0}
     socket.on("error", reject)
     socket.on("unexpected-response", (_request, response) => reject(new Error(`status ${response.statusCode}`)))
+    socket.on("ping", () => {studio.pings++})
     socket.on("close", code => {studio.closed = code})
     socket.on("open", () => socket.send(JSON.stringify({type: "hello", token})))
     socket.on("message", data => {
@@ -211,5 +212,31 @@ describe("agent relay limits", () => {
         assert.equal((await call(second.port, studio.token, "x")).body.result.content[0].text, "studio:x")
         again.socket.close()
         await second.relay.close()
+    })
+
+    it("keeps responsive studios alive across ping intervals", async () => {
+        const {relay, port} = await startRelay({pingInterval: 50})
+        const studio = await connectStudio(port)
+        await wait(200)
+        assert.ok(studio.pings >= 2)
+        assert.equal(studio.closed, null)
+        assert.equal((await call(port, studio.token, "alive")).body.result.content[0].text, "studio:alive")
+        studio.socket.close()
+        await relay.close()
+    })
+
+    it("terminates unresponsive studios and cleans up pending calls", async () => {
+        const {relay, port} = await startRelay({pingInterval: 50, callTimeout: 5000})
+        const studio = await connectStudio(port, {answer: false, autoPong: false})
+        await wait(20)
+        const pending = call(port, studio.token, "stuck")
+        const result = await pending
+        assert.equal(result.body.result.isError, true)
+        assert.equal(result.body.result.content[0].text, "The studio disconnected.")
+        await wait(50)
+        assert.notEqual(studio.closed, null)
+        const after = await call(port, studio.token, "after")
+        assert.match(after.body.result.content[0].text, /No studio is connected with this token/)
+        await relay.close()
     })
 })

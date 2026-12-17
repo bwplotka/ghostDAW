@@ -15,7 +15,7 @@ const notConnected = "No studio is connected with this token. Ask the user to op
 export const createRelay = ({
                                 host = "127.0.0.1", port = 8790, tokenFile = null, origins,
                                 tokenTtl = 30 * 24 * 60 * 60 * 1000, callTimeout = 60_000, maxPending = 8,
-                                maxBody = 1024 * 1024, helloTimeout = 10_000, now = Date.now,
+                                maxBody = 1024 * 1024, helloTimeout = 10_000, pingInterval = 30_000, now = Date.now,
                                 failureLimit = 10, failureWindow = 60_000, blockDuration = 10 * 60_000, log = () => {}
                             }) => {
     const tokens = new TokenStore({file: tokenFile, ttl: tokenTtl, now})
@@ -48,8 +48,28 @@ export const createRelay = ({
     }
     const sendToken = (socket, hash, token) =>
         socket.send(JSON.stringify({type: "token", token, expires: tokens.expires(hash)}))
+    const alive = new WeakSet()
     const wss = new WebSocketServer({noServer: true, maxPayload: 4 * 1024 * 1024})
+    const heartbeat = typeof pingInterval === "number" && pingInterval > 0
+        ? setInterval(() => {
+            wss.clients.forEach(socket => {
+                if (!alive.has(socket)) {
+                    socket.terminate()
+                    return
+                }
+                alive.delete(socket)
+                if (socket.readyState === socket.OPEN) {
+                    socket.ping(error => {if (error) {socket.terminate()}})
+                }
+            })
+        }, pingInterval)
+        : null
+    heartbeat?.unref?.()
+    const stopHeartbeat = () => {if (heartbeat !== null) {clearInterval(heartbeat)}}
+    wss.on("close", stopHeartbeat)
     wss.on("connection", socket => {
+        alive.add(socket)
+        socket.on("pong", () => alive.add(socket))
         let studio = null
         const hello = setTimeout(() => socket.close(1008, "No hello"), helloTimeout)
         socket.on("message", data => {
@@ -213,6 +233,7 @@ export const createRelay = ({
     return {
         listen: () => new Promise(resolve => server.listen(port, host, () => resolve(server.address().port))),
         close: () => new Promise(resolve => {
+            stopHeartbeat()
             studios.forEach(studio => closeStudio(studio, 1001, "Server shutdown"))
             studios.clear()
             wss.close()
