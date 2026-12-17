@@ -68,6 +68,8 @@ const readStorage = (key: string): Nullable<string> => {
 
 const writeStorage = (key: string, value: string): void => {tryCatch(() => localStorage.setItem(key, value))}
 
+const removeStorage = (key: string): void => {tryCatch(() => localStorage.removeItem(key))}
+
 const ok = (text: string): AgentToolResult => ({text, isError: false})
 const failure = (text: string): AgentToolResult => ({text, isError: true})
 
@@ -80,6 +82,8 @@ export class AgentConnection {
     static readonly ServerMcpUrl = Browser.isLocalHost() ? "http://127.0.0.1:8791/agent/mcp" : "https://live.opendaw.studio/agent/mcp"
     static readonly TokenKey = "agent-relay-token"
     static readonly ModeKey = "agent-relay-mode"
+    static readonly EnabledKey = "agent-relay-enabled"
+    static readonly ReplacedCode = 4000
     static readonly RetryMillis = 2000
     static readonly IdleMillis = 120_000
     static readonly ReadingTitle = "The agent is reading the project."
@@ -108,6 +112,10 @@ export class AgentConnection {
         if (stored.status === "success" && isAgentToken(stored.value) && stored.value.expires > Date.now()) {
             this.#token.wrap(stored.value)
         }
+        if (readStorage(AgentConnection.EnabledKey) === "true"
+            && (this.#mode.getValue() === "local" || this.#token.nonEmpty())) {
+            this.connect(this.#mode.getValue())
+        }
     }
 
     get state(): ObservableValue<AgentConnectionState> {return this.#state}
@@ -115,9 +123,10 @@ export class AgentConnection {
     get token(): ObservableOption<AgentToken> {return this.#token}
 
     connect(mode: AgentRelayMode): void {
-        this.disconnect()
+        this.#close()
         this.#mode.setValue(mode)
         writeStorage(AgentConnection.ModeKey, mode)
+        writeStorage(AgentConnection.EnabledKey, "true")
         this.#state.setValue("waiting")
         this.#open()
     }
@@ -130,13 +139,19 @@ export class AgentConnection {
     }
 
     disconnect(): void {
+        removeStorage(AgentConnection.EnabledKey)
+        this.#close()
+        this.#state.setValue("off")
+    }
+
+    #close(): void {
         this.#endTask()
         this.#cancelled = false
-        this.#state.setValue("off")
         this.#retry.ifSome(handle => clearTimeout(handle))
         this.#retry = Option.None
-        this.#socket.ifSome(socket => socket.close())
+        const socket = this.#socket
         this.#socket = Option.None
+        socket.ifSome(current => current.close())
     }
 
     #open(): void {
@@ -168,12 +183,16 @@ export class AgentConnection {
             const {text, isError} = await this.#callTool(request.name, request.arguments)
             socket.send(JSON.stringify({type: "tool-result", id: request.id, text, isError}))
         }
-        socket.onclose = () => {
+        socket.onclose = (event: CloseEvent) => {
             if (this.#socket.unwrapOrNull() !== socket) {return}
             this.#socket = Option.None
             this.#endTask()
             this.#cancelled = false
             if (this.#state.getValue() === "off") {return}
+            if (event.code === AgentConnection.ReplacedCode) {
+                this.#state.setValue("off")
+                return
+            }
             this.#state.setValue("waiting")
             this.#retry = Option.wrap(window.setTimeout(() => this.#open(), AgentConnection.RetryMillis))
         }
